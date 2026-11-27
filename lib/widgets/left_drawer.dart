@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ecoswap_mobile/screens/menu.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
+import 'package:ecoswap_mobile/screens/profile.dart';
 
 // menu drawer samping buat navigasi antar halaman
 class LeftDrawer extends StatelessWidget {
@@ -60,7 +61,20 @@ class LeftDrawer extends StatelessWidget {
             },
           ),
 
-          // menu 2: buka halaman login
+          // menu 2: buka halaman profil saya
+          ListTile(
+            leading: const Icon(Icons.person_outline, color: Color(0xFF00804C)),
+            title: const Text('Profil Saya'),
+            onTap: () {
+              // buka halaman profil pengguna
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const ProfilePage()),
+              );
+            },
+          ),
+
+          // menu 3: buka halaman login
           ListTile(
             leading: const Icon(Icons.login, color: Color(0xFF001F3F)),
             title: const Text('Masuk Akun (Login)'),
