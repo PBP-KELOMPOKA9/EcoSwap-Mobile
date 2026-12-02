@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:ecoswap_mobile/screens/menu.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
 import 'package:ecoswap_mobile/screens/profile.dart';
+import 'package:ecoswap_mobile/screens/transaksi.dart';
 
 // menu drawer samping buat navigasi antar halaman
 class LeftDrawer extends StatelessWidget {
@@ -70,6 +71,22 @@ class LeftDrawer extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const ProfilePage()),
+              );
+            },
+          ),
+
+          // menu 3: buka halaman manajemen transaksi
+          ListTile(
+            leading: const Icon(
+              Icons.swap_horiz_rounded,
+              color: Color(0xFF00804C),
+            ),
+            title: const Text('Manajemen Transaksi'),
+            onTap: () {
+              // buka halaman transaksi
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const TransaksiPage()),
               );
             },
           ),

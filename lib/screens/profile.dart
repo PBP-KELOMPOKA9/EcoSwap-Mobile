@@ -3,6 +3,7 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
 import 'package:ecoswap_mobile/screens/menu.dart';
+import 'package:ecoswap_mobile/screens/transaksi.dart';
 
 // pakai statefulwidget karena data profil bisa diedit dan langsung berubah di layar
 class ProfilePage extends StatefulWidget {
@@ -381,9 +382,10 @@ class _ProfilePageState extends State<ProfilePage> {
                       icon: Icons.shopping_bag_outlined,
                       title: 'Transaksi',
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Halaman Transaksi segera dibuat!'),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const TransaksiPage(),
                           ),
                         );
                       },
@@ -392,9 +394,11 @@ class _ProfilePageState extends State<ProfilePage> {
                       icon: Icons.access_time,
                       title: 'Riwayat',
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Menu Riwayat segera hadir!'),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                const TransaksiPage(initialTab: 2),
                           ),
                         );
                       },
