@@ -1,4 +1,6 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
@@ -20,6 +22,31 @@ class _ProfilePageState extends State<ProfilePage> {
   static String _nomorWa = "";
   static String _domisili = "";
   static String _bio = "";
+  static Uint8List? _fotoProfil;
+
+  // fungsi buat milih foto profil dari galeri atau file komputer
+  Future<void> _pilihFotoProfil() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 80,
+    );
+    if (picked == null) return;
+
+    final bytes = await picked.readAsBytes();
+    setState(() {
+      _fotoProfil = bytes;
+    });
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto profil berhasil diperbarui!'),
+          backgroundColor: Color(0xFF00804C),
+        ),
+      );
+    }
+  }
 
   // ambil 2 huruf inisial dari nama lengkap buat ditampilin di avatar
   String _ambilInisial(String nama) {
@@ -235,16 +262,49 @@ class _ProfilePageState extends State<ProfilePage> {
                     // baris avatar inisial, nama, lokasi, rating, dan tombol pensil edit
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 34,
-                          backgroundColor: const Color(0xFFDCE830),
-                          child: Text(
-                            _ambilInisial(displayName),
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF001F3F),
-                            ),
+                        // avatar profil yang bisa diklik buat upload/ganti foto
+                        GestureDetector(
+                          onTap: _pilihFotoProfil,
+                          child: Stack(
+                            children: [
+                              CircleAvatar(
+                                radius: 34,
+                                backgroundColor: const Color(0xFFDCE830),
+                                backgroundImage: _fotoProfil != null
+                                    ? MemoryImage(_fotoProfil!)
+                                    : null,
+                                child: _fotoProfil == null
+                                    ? Text(
+                                        _ambilInisial(displayName),
+                                        style: const TextStyle(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF001F3F),
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF001F3F),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.camera_alt_rounded,
+                                    size: 12,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 14),
@@ -469,6 +529,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         _nomorWa = "";
                         _domisili = "";
                         _bio = "";
+                        _fotoProfil = null;
 
                         if (context.mounted) {
                           Navigator.pushReplacement(
