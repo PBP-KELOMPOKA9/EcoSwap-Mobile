@@ -3,6 +3,7 @@ import 'package:ecoswap_mobile/screens/menu.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
 import 'package:ecoswap_mobile/screens/profile.dart';
 import 'package:ecoswap_mobile/screens/transaksi.dart';
+import 'package:ecoswap_mobile/screens/barang/katalog_page.dart';
 
 // menu drawer samping buat navigasi antar halaman
 class LeftDrawer extends StatelessWidget {
@@ -49,15 +50,17 @@ class LeftDrawer extends StatelessWidget {
             ),
           ),
 
-          // menu 1: balik ke halaman utama
+          // menu modul 1: katalog barang
           ListTile(
-            leading: const Icon(Icons.home_outlined, color: Color(0xFF00804C)),
-            title: const Text('Halaman Utama'),
+            leading: const Icon(
+              Icons.storefront_outlined,
+              color: Color(0xFF00804C),
+            ),
+            title: const Text('Katalog Barang'),
             onTap: () {
-              // ganti halaman ke beranda biar ga numpuk riwayat
               Navigator.pushReplacement(
                 context,
-                MaterialPageRoute(builder: (context) => const MyHomePage()),
+                MaterialPageRoute(builder: (context) => const KatalogPage()),
               );
             },
           ),
