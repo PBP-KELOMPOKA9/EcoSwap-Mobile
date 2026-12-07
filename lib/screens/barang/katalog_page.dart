@@ -6,6 +6,7 @@ import 'package:ecoswap_mobile/models/barang.dart';
 import 'package:ecoswap_mobile/services/barang_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
 import 'package:ecoswap_mobile/widgets/left_drawer.dart';
+import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
 
 class KatalogPage extends StatefulWidget {
   const KatalogPage({super.key});
@@ -78,10 +79,15 @@ class _KatalogPageState extends State<KatalogPage> {
     }
   }
 
-  void _bukaDetail(Barang barang) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Detail "${barang.judul}" segera hadir')),
+  Future<void> _bukaDetail(Barang barang) async {
+    final adaPerubahan = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => DetailBarangPage(barangId: barang.id),
+      ),
     );
+    // kalau di detail ada yang berubah (wishlist / barang dihapus), refresh katalog
+    if (adaPerubahan == true) _muatUlang();
   }
 
   Widget _chip(String label, bool aktif, VoidCallback onTap) {

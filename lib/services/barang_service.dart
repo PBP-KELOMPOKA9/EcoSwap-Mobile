@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
 import 'package:ecoswap_mobile/models/barang.dart';
@@ -46,5 +48,20 @@ class BarangService {
     );
     _cekError(res);
     return res['tersimpan'] == true;
+  }
+
+  // hapus barang (hanya pemilik). pakai http biasa + cookie sesi karena CookieRequest belum punya delete
+  Future<void> hapusBarang(int id) async {
+    final res = await http.delete(
+      Uri.parse(ApiConfig.url('/api/barang/$id/')),
+      headers: request.headers,
+    );
+    if (res.statusCode != 204) {
+      String pesan = 'Gagal menghapus barang';
+      try {
+        pesan = jsonDecode(res.body)['detail'] ?? pesan;
+      } catch (_) {}
+      throw Exception(pesan);
+    }
   }
 }
