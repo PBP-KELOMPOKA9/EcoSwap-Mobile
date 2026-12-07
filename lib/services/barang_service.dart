@@ -4,6 +4,9 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
 import 'package:ecoswap_mobile/models/barang.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:ecoswap_mobile/services/http_client/client_stub.dart'
+    if (dart.library.js_interop) 'package:ecoswap_mobile/services/http_client/client_web.dart';
 
 // semua pemanggilan api modul 1 dikumpulin di sini
 class BarangService {
@@ -69,16 +72,21 @@ class BarangService {
 
   // hapus barang (hanya pemilik). pakai http biasa + cookie sesi karena CookieRequest belum punya delete
   Future<void> hapusBarang(int id) async {
-    final res = await http.delete(
-      Uri.parse(ApiConfig.url('/api/barang/$id/')),
-      headers: request.headers,
-    );
-    if (res.statusCode != 204) {
-      String pesan = 'Gagal menghapus barang';
-      try {
-        pesan = jsonDecode(res.body)['detail'] ?? pesan;
-      } catch (_) {}
-      throw Exception(pesan);
+    final client = buatClient();
+    try {
+      final res = await client.delete(
+        Uri.parse(ApiConfig.url('/api/barang/$id/')),
+        headers: kIsWeb ? null : request.headers,
+      );
+      if (res.statusCode != 204) {
+        String pesan = 'Gagal menghapus barang';
+        try {
+          pesan = jsonDecode(res.body)['detail'] ?? pesan;
+        } catch (_) {}
+        throw Exception(pesan);
+      }
+    } finally {
+      client.close();
     }
   }
 
@@ -95,9 +103,11 @@ class BarangService {
     );
     final req = http.MultipartRequest(id == null ? 'POST' : 'PATCH', uri);
 
-    // bawa cookie sesi login dari CookieRequest
-    final cookie = request.headers['cookie'];
-    if (cookie != null) req.headers['cookie'] = cookie;
+    // di chrome cookie dibawa otomatis sama browser, ga boleh ditempel manual
+    if (!kIsWeb) {
+      final cookie = request.headers['cookie'];
+      if (cookie != null) req.headers['cookie'] = cookie;
+    }
 
     req.fields.addAll(data);
     if (hapusFotoIds.isNotEmpty) {
@@ -111,7 +121,13 @@ class BarangService {
       ));
     }
 
-    final res = await http.Response.fromStream(await req.send());
+    final client = buatClient();
+    final http.Response res;
+    try {
+      res = await http.Response.fromStream(await client.send(req));
+    } finally {
+      client.close();
+    }
     dynamic body;
     try {
       body = jsonDecode(res.body);
