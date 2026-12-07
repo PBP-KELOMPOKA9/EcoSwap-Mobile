@@ -50,6 +50,19 @@ class LeftDrawer extends StatelessWidget {
             ),
           ),
 
+          // menu 1: balik ke halaman utama
+          ListTile(
+            leading: const Icon(Icons.home_outlined, color: Color(0xFF00804C)),
+            title: const Text('Halaman Utama'),
+            onTap: () {
+              // ganti halaman ke beranda biar ga numpuk riwayat
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(builder: (context) => const MyHomePage()),
+              );
+            },
+          ),
+
           // menu modul 1: katalog barang
           ListTile(
             leading: const Icon(
