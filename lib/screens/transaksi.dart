@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:ecoswap_mobile/widgets/left_drawer.dart';
 
 // pakai statefulwidget karena daftar transaksi bisa berubah saat terima/tolak/batalkan
 class TransaksiPage extends StatefulWidget {
@@ -75,7 +74,6 @@ class _TransaksiPageState extends State<TransaksiPage> {
       initialIndex: widget.initialTab,
       child: Scaffold(
         backgroundColor: const Color(0xFFF5F6EC), // background krem ecoswap
-        drawer: const LeftDrawer(),
         appBar: AppBar(
           title: const Text(
             'Manajemen Transaksi',
