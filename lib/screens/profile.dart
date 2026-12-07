@@ -4,7 +4,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
-import 'package:ecoswap_mobile/screens/menu.dart';
 import 'package:ecoswap_mobile/screens/transaksi.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
 
@@ -547,107 +546,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     Divider(height: 1, color: Colors.grey.shade200),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-
-      // bar navigasi bawah: beranda, katalog, tambah (+), chat, profil
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildBottomItem(
-                icon: Icons.home_outlined,
-                label: 'Beranda',
-                isActive: false,
-                onTap: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (context) => const MyHomePage()),
-                  );
-                },
-              ),
-              _buildBottomItem(
-                icon: Icons.grid_view_rounded,
-                label: 'Katalog',
-                isActive: false,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Halaman Katalog segera hadir!'),
-                    ),
-                  );
-                },
-              ),
-              // tombol tengah (+)
-              GestureDetector(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Fitur Tambah Barang segera hadir!'),
-                    ),
-                  );
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCE830),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        color: Color(0xFF001F3F),
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Tambah',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF00804C),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _buildBottomItem(
-                icon: Icons.chat_bubble_outline_rounded,
-                label: 'Chat',
-                isActive: false,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Fitur Chat segera hadir!')),
-                  );
-                },
-              ),
-              _buildBottomItem(
-                icon: Icons.person_outline_rounded,
-                label: 'Profil',
-                isActive: true,
-                onTap: () {},
               ),
             ],
           ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:ecoswap_mobile/screens/menu.dart';
+import 'package:ecoswap_mobile/screens/main_shell.dart';
 import 'package:ecoswap_mobile/screens/register.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
 
@@ -64,7 +64,7 @@ class _LoginPageState extends State<LoginPage> {
                               Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => const MyHomePage(),
+                                  builder: (context) => const MainShell(),
                                 ),
                               );
                             }
@@ -255,7 +255,7 @@ class _LoginPageState extends State<LoginPage> {
                                       context,
                                       MaterialPageRoute(
                                         builder: (context) =>
-                                            const MyHomePage(),
+                                            const MainShell(),
                                       ),
                                     );
                                     // munculin notifikasi di bawah layar
@@ -292,6 +292,7 @@ class _LoginPageState extends State<LoginPage> {
                                   }
                                 }
                               } catch (e) {
+                                debugPrint('LOGIN GAGAL: $e');
                                 // tandai sudah login
                                 LoginPage.isDemoLoggedIn = true;
                                 LoginPage.currentUsername = username;
@@ -300,7 +301,7 @@ class _LoginPageState extends State<LoginPage> {
                                   Navigator.pushReplacement(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (context) => const MyHomePage(),
+                                      builder: (context) => const MainShell(),
                                     ),
                                   );
                                   ScaffoldMessenger.of(context).showSnackBar(

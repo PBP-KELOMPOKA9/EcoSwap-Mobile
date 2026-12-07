@@ -5,9 +5,8 @@ import 'package:ecoswap_mobile/config/eco_colors.dart';
 import 'package:ecoswap_mobile/models/barang.dart';
 import 'package:ecoswap_mobile/services/barang_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
-import 'package:ecoswap_mobile/widgets/left_drawer.dart';
 import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
-import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
+import 'package:ecoswap_mobile/services/barang_events.dart';
 
 class KatalogPage extends StatefulWidget {
   const KatalogPage({super.key});
@@ -31,12 +30,15 @@ class _KatalogPageState extends State<KatalogPage> {
     super.initState();
     _service = BarangService(context.read<CookieRequest>());
     _future = _ambilData();
+    // refresh otomatis kalau ada barang ditambah dari tombol + di navigasi bawah
+    BarangEvents.perubahan.addListener(_muatUlang);
   }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
+    BarangEvents.perubahan.removeListener(_muatUlang);
   }
 
   Future<List<Barang>> _ambilData() {
@@ -89,21 +91,6 @@ class _KatalogPageState extends State<KatalogPage> {
     );
     // kalau di detail ada yang berubah (wishlist / barang dihapus), refresh katalog
     if (adaPerubahan == true) _muatUlang();
-  }
-
-  Future<void> _tambahBarang() async {
-    if (!context.read<CookieRequest>().loggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Masuk dulu untuk memasang barang'),
-        backgroundColor: Colors.red,
-      ));
-      return;
-    }
-    final tersimpan = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (context) => const FormBarangPage()),
-    );
-    if (tersimpan == true) _muatUlang();
   }
 
   Widget _chip(String label, bool aktif, VoidCallback onTap) {
@@ -256,18 +243,11 @@ class _KatalogPageState extends State<KatalogPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: EcoColors.cream,
-      drawer: const LeftDrawer(),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: EcoColors.green,
-        foregroundColor: Colors.white,
-        onPressed: _tambahBarang,
-        icon: const Icon(Icons.add),
-        label: const Text('Pasang Barang'),
-      ),
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         foregroundColor: EcoColors.navy,
+        automaticallyImplyLeading: false,
         title: const Text('Katalog',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
       ),
@@ -310,7 +290,7 @@ class _KatalogPageState extends State<KatalogPage> {
                   }
                   return GridView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
