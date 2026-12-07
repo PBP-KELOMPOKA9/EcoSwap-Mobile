@@ -5,6 +5,7 @@ import 'package:ecoswap_mobile/config/eco_colors.dart';
 import 'package:ecoswap_mobile/models/barang.dart';
 import 'package:ecoswap_mobile/services/barang_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
+import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
 
 // halaman detail barang. tampilan bawahnya beda untuk pemilik dan pencari
 class DetailBarangPage extends StatefulWidget {
@@ -98,9 +99,15 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
     _snack('Chat dengan ${barang.pemilikUsername} akan tersambung ke modul chat');
   }
 
-  void _editBarang(Barang barang) {
-    // halaman form edit dibuat di tahap berikutnya
-    _snack('Form edit segera hadir');
+  Future<void> _editBarang(Barang barang) async {
+    final tersimpan = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => FormBarangPage(barang: barang)),
+    );
+    if (tersimpan == true) {
+      _adaPerubahan = true;
+      _muatUlang();
+    }
   }
 
   // ===== potongan tampilan =====
