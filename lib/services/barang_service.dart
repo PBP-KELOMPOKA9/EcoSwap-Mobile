@@ -41,6 +41,22 @@ class BarangService {
     return Barang.fromJson(res);
   }
 
+  // barang milik user yang lagi login, bisa difilter status (tersedia/dipesan/selesai)
+  Future<List<Barang>> fetchBarangSaya({String status = ''}) async {
+    String url = ApiConfig.url('/api/barang/saya/');
+    if (status.isNotEmpty) url = '$url?status=$status';
+    final res = await request.get(url);
+    _cekError(res);
+    return (res as List).map((e) => Barang.fromJson(e)).toList();
+  }
+
+  // daftar barang yang disimpan user ke wishlist
+  Future<List<WishlistItem>> fetchWishlist() async {
+    final res = await request.get(ApiConfig.url('/api/wishlist/'));
+    _cekError(res);
+    return (res as List).map((e) => WishlistItem.fromJson(e)).toList();
+  }
+
   // balikin true kalau sekarang tersimpan di wishlist, false kalau baru dihapus
   Future<bool> toggleWishlist(int barangId) async {
     final res = await request.post(

@@ -5,6 +5,8 @@ import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
 import 'package:ecoswap_mobile/screens/transaksi.dart';
+import 'package:ecoswap_mobile/screens/barang/barang_saya_page.dart';
+import 'package:ecoswap_mobile/screens/barang/wishlist_page.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
 
 // pakai statefulwidget karena data profil bisa diedit dan langsung berubah di layar
@@ -420,9 +422,10 @@ class _ProfilePageState extends State<ProfilePage> {
                       icon: Icons.inventory_2_outlined,
                       title: 'Barang Saya',
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Menu Barang Saya segera hadir!'),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const BarangSayaPage(),
                           ),
                         );
                       },
@@ -431,9 +434,10 @@ class _ProfilePageState extends State<ProfilePage> {
                       icon: Icons.favorite_border,
                       title: 'Wishlist',
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Menu Wishlist segera hadir!'),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const WishlistPage(),
                           ),
                         );
                       },
