@@ -33,6 +33,7 @@ class MyApp extends StatelessWidget {
             secondary: const Color(0xFF001F3F), // navy
           ),
           scaffoldBackgroundColor: const Color(0xFFF5F6EC), // background krem
+          fontFamily: 'PlusJakartaSans',
         ),
         // halaman yang pertama kali kebuka pas aplikasi dinyalakan
         home: const MainShell(),
