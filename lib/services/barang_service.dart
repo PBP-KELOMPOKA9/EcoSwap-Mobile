@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
 import 'package:ecoswap_mobile/models/barang.dart';
+import 'package:image_picker/image_picker.dart';
 
 // semua pemanggilan api modul 1 dikumpulin di sini
 class BarangService {
@@ -63,5 +64,65 @@ class BarangService {
       } catch (_) {}
       throw Exception(pesan);
     }
+  }
+
+  
+  // tambah barang (id null) atau edit barang (id diisi). dikirim multipart biar bisa bawa foto
+  Future<Barang> simpanBarang({
+    int? id,
+    required Map<String, String> data,
+    List<XFile> fotoBaru = const [],
+    List<int> hapusFotoIds = const [],
+  }) async {
+    final uri = Uri.parse(
+      ApiConfig.url(id == null ? '/api/barang/' : '/api/barang/$id/'),
+    );
+    final req = http.MultipartRequest(id == null ? 'POST' : 'PATCH', uri);
+
+    // bawa cookie sesi login dari CookieRequest
+    final cookie = request.headers['cookie'];
+    if (cookie != null) req.headers['cookie'] = cookie;
+
+    req.fields.addAll(data);
+    if (hapusFotoIds.isNotEmpty) {
+      req.fields['hapus_foto'] = hapusFotoIds.join(',');
+    }
+    for (final foto in fotoBaru) {
+      req.files.add(http.MultipartFile.fromBytes(
+        'foto',
+        await foto.readAsBytes(),
+        filename: foto.name,
+      ));
+    }
+
+    final res = await http.Response.fromStream(await req.send());
+    dynamic body;
+    try {
+      body = jsonDecode(res.body);
+    } catch (_) {
+      throw Exception('Server tidak merespons dengan benar (${res.statusCode})');
+    }
+
+    if (res.statusCode == 200 || res.statusCode == 201) {
+      return Barang.fromJson(body);
+    }
+    throw Exception(_rangkumError(body));
+  }
+
+  // ubah {"harga": ["..."], "foto": ["..."]} jadi satu kalimat yang enak dibaca
+  String _rangkumError(dynamic body) {
+    if (body is Map) {
+      if (body['detail'] != null) return body['detail'].toString();
+      final pesan = <String>[];
+      body.forEach((key, value) {
+        if (value is List) {
+          pesan.addAll(value.map((e) => e.toString()));
+        } else {
+          pesan.add(value.toString());
+        }
+      });
+      if (pesan.isNotEmpty) return pesan.join('\n');
+    }
+    return 'Gagal menyimpan barang';
   }
 }

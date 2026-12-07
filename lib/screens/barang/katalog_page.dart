@@ -7,6 +7,7 @@ import 'package:ecoswap_mobile/services/barang_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
 import 'package:ecoswap_mobile/widgets/left_drawer.dart';
 import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
+import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
 
 class KatalogPage extends StatefulWidget {
   const KatalogPage({super.key});
@@ -88,6 +89,21 @@ class _KatalogPageState extends State<KatalogPage> {
     );
     // kalau di detail ada yang berubah (wishlist / barang dihapus), refresh katalog
     if (adaPerubahan == true) _muatUlang();
+  }
+
+  Future<void> _tambahBarang() async {
+    if (!context.read<CookieRequest>().loggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Masuk dulu untuk memasang barang'),
+        backgroundColor: Colors.red,
+      ));
+      return;
+    }
+    final tersimpan = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => const FormBarangPage()),
+    );
+    if (tersimpan == true) _muatUlang();
   }
 
   Widget _chip(String label, bool aktif, VoidCallback onTap) {
@@ -241,6 +257,13 @@ class _KatalogPageState extends State<KatalogPage> {
     return Scaffold(
       backgroundColor: EcoColors.cream,
       drawer: const LeftDrawer(),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: EcoColors.green,
+        foregroundColor: Colors.white,
+        onPressed: _tambahBarang,
+        icon: const Icon(Icons.add),
+        label: const Text('Pasang Barang'),
+      ),
       appBar: AppBar(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
@@ -287,7 +310,7 @@ class _KatalogPageState extends State<KatalogPage> {
                   }
                   return GridView.builder(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
