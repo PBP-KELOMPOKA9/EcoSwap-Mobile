@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import 'package:google_fonts/google_fonts.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/main_shell.dart';
@@ -21,9 +23,10 @@ class MyApp extends StatelessWidget {
       },
       child: MaterialApp(
         title: 'EcoSwap Mobile',
-        // atur tema warna
+        // atur tema warna dan font aplikasi (Plus Jakarta Sans)
         theme: ThemeData(
           useMaterial3: true,
+          fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
           colorScheme: ColorScheme.fromSeed(
             seedColor: const Color(0xFF00804C), // hijau ecoswap
             primary: const Color(0xFF00804C),
