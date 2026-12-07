@@ -292,7 +292,6 @@ class _LoginPageState extends State<LoginPage> {
                                   }
                                 }
                               } catch (e) {
-                                debugPrint('LOGIN GAGAL: $e');
                                 // tandai sudah login
                                 LoginPage.isDemoLoggedIn = true;
                                 LoginPage.currentUsername = username;
