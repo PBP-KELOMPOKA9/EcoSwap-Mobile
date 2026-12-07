@@ -24,6 +24,7 @@ class _KatalogPageState extends State<KatalogPage> {
   String _kategori = '';
   String _tipe = '';
   String _q = '';
+  String _urut = 'terbaru';
 
   @override
   void initState() {
@@ -42,7 +43,8 @@ class _KatalogPageState extends State<KatalogPage> {
   }
 
   Future<List<Barang>> _ambilData() {
-    return _service.fetchKatalog(q: _q, kategori: _kategori, tipe: _tipe);
+    return _service.fetchKatalog(
+        q: _q, kategori: _kategori, tipe: _tipe, urut: _urut);
   }
 
   // dipanggil tiap filter berubah atau layar ditarik ke bawah
@@ -211,6 +213,8 @@ class _KatalogPageState extends State<KatalogPage> {
                   _tipe = t.key;
                   _muatUlang();
                 }),
+              const Spacer(),
+              _tombolUrut(),
             ],
           ),
         ),
@@ -218,6 +222,63 @@ class _KatalogPageState extends State<KatalogPage> {
     );
   }
 
+  // tombol kecil buat ganti urutan katalog
+  Widget _tombolUrut() {
+    const pilihan = {
+      'terbaru': 'Terbaru',
+      'termurah': 'Termurah',
+      'termahal': 'Termahal',
+    };
+    return PopupMenuButton<String>(
+      initialValue: _urut,
+      tooltip: 'Urutkan',
+      onSelected: (nilai) {
+        _urut = nilai;
+        _muatUlang();
+      },
+      itemBuilder: (context) => [
+        for (final p in pilihan.entries)
+          PopupMenuItem(
+            value: p.key,
+            child: Row(
+              children: [
+                Icon(
+                  _urut == p.key ? Icons.check_rounded : null,
+                  size: 18,
+                  color: EcoColors.green,
+                ),
+                const SizedBox(width: 8),
+                Text(p.value),
+              ],
+            ),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: EcoColors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.swap_vert_rounded, size: 16, color: EcoColors.navy),
+            const SizedBox(width: 4),
+            Text(
+              pilihan[_urut]!,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: EcoColors.navy,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
   // tampilan tengah layar untuk kosong / error, tetap bisa ditarik buat refresh
   Widget _pesanTengah(IconData icon, String judul, String sub, {Widget? aksi}) {
     return ListView(
