@@ -28,12 +28,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo-ecoswap.png
-  fonts:
-    - family: PlusJakartaSans
-      fonts:
-        - asset: assets/fonts/PlusJakartaSans-Regular.ttf
-        - asset: assets/fonts/PlusJakartaSans-Bold.ttf
-          weight: 700
 
 # konfigurasi ikon aplikasi (dipakai oleh: dart run flutter_launcher_icons)
 flutter_launcher_icons:
