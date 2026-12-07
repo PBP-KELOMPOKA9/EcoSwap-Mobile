@@ -1,0 +1,494 @@
+import 'package:flutter/material.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
+import 'package:ecoswap_mobile/config/eco_colors.dart';
+import 'package:ecoswap_mobile/models/barang.dart';
+import 'package:ecoswap_mobile/services/barang_service.dart';
+import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
+import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
+
+// halaman detail barang. tampilan bawahnya beda untuk pemilik dan pencari
+class DetailBarangPage extends StatefulWidget {
+  final int barangId;
+  const DetailBarangPage({super.key, required this.barangId});
+
+  @override
+  State<DetailBarangPage> createState() => _DetailBarangPageState();
+}
+
+class _DetailBarangPageState extends State<DetailBarangPage> {
+  late BarangService _service;
+  late Future<Barang> _future;
+  int _fotoAktif = 0;
+  bool _adaPerubahan = false; // dikirim balik ke katalog biar katalog ikut refresh
+
+  @override
+  void initState() {
+    super.initState();
+    _service = BarangService(context.read<CookieRequest>());
+    _future = _service.fetchDetail(widget.barangId);
+  }
+
+  void _muatUlang() {
+    setState(() => _future = _service.fetchDetail(widget.barangId));
+  }
+
+  void _snack(String pesan, {bool error = false}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(pesan),
+        backgroundColor: error ? Colors.red : null,
+      ));
+  }
+
+  Future<void> _toggleWishlist(Barang barang) async {
+    final sebelumnya = barang.diWishlist;
+    setState(() => barang.diWishlist = !sebelumnya);
+    try {
+      final tersimpan = await _service.toggleWishlist(barang.id);
+      setState(() => barang.diWishlist = tersimpan);
+      _adaPerubahan = true;
+      _snack(tersimpan ? 'Disimpan ke wishlist' : 'Dihapus dari wishlist');
+    } catch (e) {
+      setState(() => barang.diWishlist = sebelumnya);
+      _snack('Masuk dulu untuk menyimpan barang ke wishlist', error: true);
+    }
+  }
+
+  Future<void> _konfirmasiHapus(Barang barang) async {
+    final yakin = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hapus barang?'),
+        content: Text(
+            '"${barang.judul}" akan dihapus permanen beserta fotonya. Tindakan ini tidak bisa dibatalkan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (yakin != true) return;
+
+    try {
+      await _service.hapusBarang(barang.id);
+      if (!mounted) return;
+      _snack('"${barang.judul}" sudah dihapus');
+      Navigator.pop(context, true); // balik ke halaman sebelumnya + minta refresh
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+    }
+  }
+
+  // ===== tombol yang nyambung ke modul lain =====
+  void _ajukanMinat(Barang barang) {
+    // TODO integrasi modul 2 (nayput): panggil endpoint ajukan transaksi dengan barang.id
+    _snack('Ajukan minat untuk "${barang.judul}" akan tersambung ke modul transaksi');
+  }
+
+  void _chatPemilik(Barang barang) {
+    // TODO integrasi modul 5 (juan): buka ruang chat dengan barang.id dan barang.pemilikId
+    _snack('Chat dengan ${barang.pemilikUsername} akan tersambung ke modul chat');
+  }
+
+  Future<void> _editBarang(Barang barang) async {
+    final tersimpan = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (context) => FormBarangPage(barang: barang)),
+    );
+    if (tersimpan == true) {
+      _adaPerubahan = true;
+      _muatUlang();
+    }
+  }
+
+  // ===== potongan tampilan =====
+  Widget _galeri(Barang barang) {
+    return SizedBox(
+      height: 300,
+      child: Stack(
+        children: [
+          if (barang.foto.isEmpty)
+            const FotoBarangBox(url: null, height: 300)
+          else
+            PageView.builder(
+              itemCount: barang.foto.length,
+              onPageChanged: (i) => setState(() => _fotoAktif = i),
+              itemBuilder: (context, i) =>
+                  FotoBarangBox(url: barang.foto[i].fullUrl, height: 300),
+            ),
+          Positioned(
+            top: 12,
+            left: 12,
+            child: _tombolBulat(
+              Icons.arrow_back,
+              'Kembali',
+              () => Navigator.pop(context, _adaPerubahan),
+            ),
+          ),
+          if (!barang.isPemilik)
+            Positioned(
+              top: 12,
+              right: 12,
+              child: _tombolBulat(
+                barang.diWishlist ? Icons.favorite : Icons.favorite_border,
+                barang.diWishlist ? 'Hapus dari wishlist' : 'Simpan ke wishlist',
+                () => _toggleWishlist(barang),
+                warna: barang.diWishlist ? const Color(0xFFE05252) : EcoColors.navy,
+              ),
+            ),
+          if (barang.foto.length > 1)
+            Positioned(
+              bottom: 12,
+              right: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: EcoColors.navy.withOpacity(0.75),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${_fotoAktif + 1} / ${barang.foto.length} foto',
+                  style: const TextStyle(color: Colors.white, fontSize: 11),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tombolBulat(IconData icon, String tooltip, VoidCallback onTap,
+      {Color warna = EcoColors.navy}) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 1,
+      child: IconButton(
+        tooltip: tooltip,
+        icon: Icon(icon, color: warna),
+        onPressed: onTap,
+      ),
+    );
+  }
+
+  Widget _kotakInfo(String label, String isi) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: EcoColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 11, color: EcoColors.muted)),
+            const SizedBox(height: 2),
+            Text(isi,
+                style: const TextStyle(
+                    fontSize: 13, fontWeight: FontWeight.w600, color: EcoColors.navy)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _judulBagian(String teks) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(teks,
+            style: const TextStyle(
+                fontSize: 15, fontWeight: FontWeight.w800, color: EcoColors.navy)),
+      );
+
+  Widget _isi(Barang barang) {
+    final warnaStatus = barang.isTersedia ? EcoColors.soft : const Color(0xFFFFF3D6);
+    final teksStatus = barang.isTersedia ? EcoColors.softText : const Color(0xFF8A5A00);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              TipeBadge(tipe: barang.tipe, label: barang.tipeLabel),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: warnaStatus,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(barang.statusLabel,
+                    style: TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w600, color: teksStatus)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(barang.judul,
+              style: const TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.w900, color: EcoColors.navy)),
+          const SizedBox(height: 4),
+          Text(barang.hargaLabel,
+              style: const TextStyle(
+                  fontSize: 22, fontWeight: FontWeight.w900, color: EcoColors.green)),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _kotakInfo('Kategori', barang.kategoriLabel),
+              const SizedBox(width: 8),
+              _kotakInfo('Kondisi', barang.kondisiLabel),
+            ],
+          ),
+          const SizedBox(height: 18),
+          _judulBagian('Deskripsi'),
+          Text(barang.deskripsi,
+              style: const TextStyle(
+                  fontSize: 13, height: 1.55, color: Color(0xFF3E4757))),
+          const SizedBox(height: 18),
+          _judulBagian('Metode pengambilan'),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: EcoColors.border),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  barang.metodePengambilan == 'kurir'
+                      ? Icons.local_shipping_outlined
+                      : Icons.place_outlined,
+                  color: EcoColors.green,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(barang.metodePengambilanLabel,
+                          style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: EcoColors.navy)),
+                      if (barang.lokasi != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          barang.lokasi!.alamatLengkap.isNotEmpty
+                              ? '${barang.lokasi!.namaTempat} (${barang.lokasi!.alamatLengkap})'
+                              : barang.lokasi!.namaTempat,
+                          style: const TextStyle(fontSize: 12, color: EcoColors.muted),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (!barang.isPemilik) ...[
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: EcoColors.border),
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: EcoColors.navy,
+                    child: Text(
+                      barang.pemilikUsername.isNotEmpty
+                          ? barang.pemilikUsername[0].toUpperCase()
+                          : '?',
+                      style: const TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(barang.pemilikUsername,
+                            style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: EcoColors.navy)),
+                        const Text('Pemilik barang',
+                            style: TextStyle(fontSize: 12, color: EcoColors.muted)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // bar bawah: pencari -> chat & ajukan minat, pemilik -> edit & hapus
+  Widget _barBawah(Barang barang) {
+    final gayaGaris = OutlinedButton.styleFrom(
+      foregroundColor: EcoColors.green,
+      side: const BorderSide(color: EcoColors.green, width: 1.5),
+      minimumSize: const Size.fromHeight(48),
+      shape: const StadiumBorder(),
+    );
+    final gayaIsi = FilledButton.styleFrom(
+      backgroundColor: EcoColors.green,
+      minimumSize: const Size.fromHeight(48),
+      shape: const StadiumBorder(),
+    );
+
+    final List<Widget> tombol = barang.isPemilik
+        ? [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: gayaGaris.copyWith(
+                  foregroundColor: const WidgetStatePropertyAll(Colors.red),
+                  side: const WidgetStatePropertyAll(
+                      BorderSide(color: Color(0xFFE5B4B4), width: 1.5)),
+                ),
+                onPressed: () => _konfirmasiHapus(barang),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Hapus'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                style: gayaIsi,
+                onPressed: () => _editBarang(barang),
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Edit Barang'),
+              ),
+            ),
+          ]
+        : [
+            Expanded(
+              child: OutlinedButton.icon(
+                style: gayaGaris,
+                onPressed: () => _chatPemilik(barang),
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text('Chat Pemilik'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                style: gayaIsi,
+                onPressed: barang.isTersedia ? () => _ajukanMinat(barang) : null,
+                child: Text(barang.isTersedia ? 'Ajukan Minat' : 'Tidak Tersedia'),
+              ),
+            ),
+          ];
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: EcoColors.border)),
+      ),
+      child: SafeArea(top: false, child: Row(children: tombol)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) Navigator.pop(context, _adaPerubahan);
+      },
+      child: Scaffold(
+        backgroundColor: EcoColors.cream,
+        body: FutureBuilder<Barang>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                  child: CircularProgressIndicator(color: EcoColors.green));
+            }
+            if (snapshot.hasError || !snapshot.hasData) {
+              return SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline,
+                            size: 48, color: EcoColors.green),
+                        const SizedBox(height: 12),
+                        const Text('Barang tidak bisa dimuat',
+                            style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: EcoColors.navy)),
+                        const SizedBox(height: 4),
+                        const Text(
+                            'Mungkin barang sudah dihapus atau koneksi terputus.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 12, color: EcoColors.muted)),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: EcoColors.green),
+                          onPressed: _muatUlang,
+                          child: const Text('Coba lagi'),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, _adaPerubahan),
+                          child: const Text('Kembali'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
+            final barang = snapshot.data!;
+            return Column(
+              children: [
+                Expanded(
+                  child: RefreshIndicator(
+                    color: EcoColors.green,
+                    onRefresh: () async => _muatUlang(),
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        SafeArea(bottom: false, child: _galeri(barang)),
+                        _isi(barang),
+                      ],
+                    ),
+                  ),
+                ),
+                _barBawah(barang),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

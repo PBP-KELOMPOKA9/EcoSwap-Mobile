@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:ecoswap_mobile/widgets/left_drawer.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
 import 'package:ecoswap_mobile/screens/register.dart';
 import 'package:ecoswap_mobile/screens/profile.dart';
@@ -85,7 +84,6 @@ class _MyHomePageState extends State<MyHomePage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F6EC), // background krem ecoswap
-      drawer: const LeftDrawer(), // menu drawer samping
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
@@ -98,16 +96,6 @@ class _MyHomePageState extends State<MyHomePage> {
                 children: [
                   Row(
                     children: [
-                      // tombol buka drawer samping
-                      Builder(
-                        builder: (context) => IconButton(
-                          icon: const Icon(
-                            Icons.menu,
-                            color: Color(0xFF001F3F),
-                          ),
-                          onPressed: () => Scaffold.of(context).openDrawer(),
-                        ),
-                      ),
                       // logo resmi ecoswap
                       Image.asset(
                         'assets/logo-ecoswap.png',
@@ -651,110 +639,6 @@ class _MyHomePageState extends State<MyHomePage> {
                 },
               ),
               const SizedBox(height: 20),
-            ],
-          ),
-        ),
-      ),
-
-      // bar navigasi bawah: beranda, katalog, tombol tambah (+), chat, profil
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildBottomItem(
-                icon: Icons.home_outlined,
-                label: 'Beranda',
-                isActive: true,
-                onTap: () {},
-              ),
-              _buildBottomItem(
-                icon: Icons.grid_view_rounded,
-                label: 'Katalog',
-                isActive: false,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Halaman Katalog segera hadir!'),
-                    ),
-                  );
-                },
-              ),
-              // tombol tengah (+) buat tambah barang baru
-              GestureDetector(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Fitur Tambah Barang segera hadir!'),
-                    ),
-                  );
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCE830),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        color: Color(0xFF001F3F),
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Tambah',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF00804C),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              _buildBottomItem(
-                icon: Icons.chat_bubble_outline_rounded,
-                label: 'Chat',
-                isActive: false,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Fitur Chat segera hadir!')),
-                  );
-                },
-              ),
-              // tombol profil langsung buka halaman profil saya
-              _buildBottomItem(
-                icon: Icons.person_outline_rounded,
-                label: 'Profil',
-                isActive: false,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ProfilePage(),
-                    ),
-                  );
-                },
-              ),
             ],
           ),
         ),

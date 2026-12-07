@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:ecoswap_mobile/screens/menu.dart';
+import 'package:ecoswap_mobile/screens/main_shell.dart';
 import 'package:ecoswap_mobile/screens/register.dart';
+import 'package:ecoswap_mobile/config/api_config.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -63,7 +64,7 @@ class _LoginPageState extends State<LoginPage> {
                               Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => const MyHomePage(),
+                                  builder: (context) => const MainShell(),
                                 ),
                               );
                             }
@@ -234,7 +235,7 @@ class _LoginPageState extends State<LoginPage> {
                               try {
                                 // kirim data login ke backend django
                                 final response = await request.login(
-                                  "http://127.0.0.1:8000/login/", // atau url pws
+                                  ApiConfig.url('/auth/login/'),
                                   {'username': username, 'password': password},
                                 );
 
@@ -254,7 +255,7 @@ class _LoginPageState extends State<LoginPage> {
                                       context,
                                       MaterialPageRoute(
                                         builder: (context) =>
-                                            const MyHomePage(),
+                                            const MainShell(),
                                       ),
                                     );
                                     // munculin notifikasi di bawah layar
@@ -299,7 +300,7 @@ class _LoginPageState extends State<LoginPage> {
                                   Navigator.pushReplacement(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (context) => const MyHomePage(),
+                                      builder: (context) => const MainShell(),
                                     ),
                                   );
                                   ScaffoldMessenger.of(context).showSnackBar(
