@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
 import 'package:ecoswap_mobile/screens/menu.dart';
 import 'package:ecoswap_mobile/screens/transaksi.dart';
+import 'package:ecoswap_mobile/config/api_config.dart';
 
 // pakai statefulwidget karena data profil bisa diedit dan langsung berubah di layar
 class ProfilePage extends StatefulWidget {
@@ -514,7 +515,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         try {
                           // kirim permintaan logout
                           final response = await request.logout(
-                            "http://127.0.0.1:8000/logout/",
+                            ApiConfig.url('/auth/logout/'),
                           );
                           message = response['message'] ?? message;
                         } catch (_) {
