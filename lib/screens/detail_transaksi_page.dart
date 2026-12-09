@@ -11,6 +11,7 @@ import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
 import 'package:ecoswap_mobile/widgets/transaksi/status_timeline.dart';
 import 'package:ecoswap_mobile/screens/pembayaran_page.dart';
 import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
+import 'package:ecoswap_mobile/screens/ulasan/form_ulasan_page.dart';
 
 // detail satu transaksi: status, pembayaran, pihak lain, dan tombol aksinya
 class DetailTransaksiPage extends StatefulWidget {
@@ -112,6 +113,21 @@ class _DetailTransaksiPageState extends State<DetailTransaksiPage> {
       _adaPerubahan = true;
       BarangEvents.beritahu();
       await _muat();
+    }
+  }
+
+  Future<void> _beriUlasan(Transaksi t) async {
+    final berhasil = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FormUlasanPage(
+          barangId: t.barang.id,
+          barangJudul: t.barang.judul,
+        ),
+      ),
+    );
+    if (berhasil == true && mounted) {
+      _snack('Terima kasih atas ulasanmu!');
     }
   }
 
@@ -495,6 +511,20 @@ class _DetailTransaksiPageState extends State<DetailTransaksiPage> {
     } else if (a.contains('selesai')) {
       tombol.add(Expanded(
           child: utama('Tandai Selesai', () => _aksi('selesai'), warna: EcoColors.navy)));
+    } else if (t.status == 'selesai' && t.peran == 'pemohon') {
+      tombol.add(Expanded(
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: EcoColors.green,
+            minimumSize: const Size.fromHeight(48),
+            shape: const StadiumBorder(),
+          ),
+          onPressed: () => _beriUlasan(t),
+          icon: const Icon(Icons.star_outline_rounded, size: 18),
+          label: const Text('Beri Ulasan',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+        ),
+      ));
     }
 
     if (tombol.isEmpty) return null;

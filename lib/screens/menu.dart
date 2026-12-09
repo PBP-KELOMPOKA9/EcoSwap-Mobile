@@ -13,6 +13,7 @@ import 'package:ecoswap_mobile/screens/main_shell.dart';
 import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
 import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
 import 'package:ecoswap_mobile/services/barang_service.dart';
+import 'package:ecoswap_mobile/services/barang_events.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
 import 'package:ecoswap_mobile/screens/chat/notification_page.dart';
 import 'package:ecoswap_mobile/services/chat_service.dart';
@@ -816,13 +817,16 @@ class _MyHomePageState extends State<MyHomePage> {
                           );
                           return;
                         }
-                        await Navigator.push(
+                        final tersimpan = await Navigator.push<bool>(
                           context,
                           MaterialPageRoute(
                             builder: (context) => const FormBarangPage(),
                           ),
                         );
-                        _refreshBarang();
+                        if (tersimpan == true) {
+                          BarangEvents.beritahu();
+                          _refreshBarang();
+                        }
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: EcoColors.lime,

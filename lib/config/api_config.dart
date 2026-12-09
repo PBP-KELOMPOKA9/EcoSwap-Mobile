@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 class ApiConfig {
   // true  -> pakai server lokal (python manage.py runserver)
   // false -> pakai server pws (dipakai buat apk final)
-  static const bool pakaiLokal = false;
+  static const bool pakaiLokal = true;
 
   // chrome bisa langsung ke localhost
   // emulator android harus lewat 10.0.2.2 (= "localhost"-nya laptop)

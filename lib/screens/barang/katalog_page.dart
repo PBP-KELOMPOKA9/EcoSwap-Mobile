@@ -23,6 +23,7 @@ class _KatalogPageState extends State<KatalogPage> {
   // filter yang lagi aktif ('' artinya semua)
   String _kategori = '';
   String _tipe = '';
+  String _kondisi = '';
   String _q = '';
   String _urut = 'terbaru';
 
@@ -42,9 +43,12 @@ class _KatalogPageState extends State<KatalogPage> {
     BarangEvents.perubahan.removeListener(_muatUlang);
   }
 
-  Future<List<Barang>> _ambilData() {
-    return _service.fetchKatalog(
+  Future<List<Barang>> _ambilData() async {
+    final kondisi = _kondisi;
+    final barang = await _service.fetchKatalog(
         q: _q, kategori: _kategori, tipe: _tipe, urut: _urut);
+    if (kondisi.isEmpty) return barang;
+    return barang.where((item) => item.kondisi == kondisi).toList();
   }
 
   // dipanggil tiap filter berubah atau layar ditarik ke bawah
@@ -56,6 +60,13 @@ class _KatalogPageState extends State<KatalogPage> {
     } catch (_) {
       // error sudah ditampilkan oleh FutureBuilder, di sini cukup ditangkap
     }
+  }
+
+  void _ubahFilter(VoidCallback ubah) {
+    setState(() {
+      ubah();
+      _future = _ambilData();
+    });
   }
 
   Future<void> _toggleWishlist(Barang barang) async {
@@ -119,59 +130,53 @@ class _KatalogPageState extends State<KatalogPage> {
   Widget _header() {
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+      child: Row(
         children: [
-          const Text(
-            'Barang bekas kos,',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: EcoColors.navy,
-            ),
-          ),
-          Container(
-            color: EcoColors.lime,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: const Text(
-              'manfaat baru.',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w900,
-                color: EcoColors.navy,
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (value) {
+                _q = value.trim();
+                _muatUlang();
+              },
+              decoration: InputDecoration(
+                hintText: 'Cari barang',
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: EcoColors.muted,
+                  size: 20,
+                ),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _searchController.clear();
+                          _q = '';
+                          _muatUlang();
+                        },
+                      ),
+                filled: true,
+                fillColor: EcoColors.cream,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide.none,
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _searchController,
-            textInputAction: TextInputAction.search,
-            onSubmitted: (value) {
-              _q = value.trim();
-              _muatUlang();
-            },
-            decoration: InputDecoration(
-              hintText: 'Cari barang',
-              prefixIcon: const Icon(Icons.search, color: EcoColors.muted),
-              suffixIcon: _q.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Hapus pencarian',
-                      icon: const Icon(Icons.close),
-                      onPressed: () {
-                        _searchController.clear();
-                        _q = '';
-                        _muatUlang();
-                      },
-                    ),
-              filled: true,
-              fillColor: EcoColors.cream,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
-                borderSide: BorderSide.none,
-              ),
+          const SizedBox(width: 8),
+          Material(
+            color: EcoColors.navy,
+            shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: 'Filter katalog',
+              onPressed: _bukaFilter,
+              icon: const Icon(Icons.tune_rounded, color: Colors.white),
             ),
           ),
         ],
@@ -180,49 +185,251 @@ class _KatalogPageState extends State<KatalogPage> {
   }
 
   Widget _filterBar() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: Row(
-            children: [
-              _chip('Semua', _kategori.isEmpty, () {
-                _kategori = '';
-                _muatUlang();
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: EcoColors.cream,
+        border: Border(bottom: BorderSide(color: EcoColors.border)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+        child: Row(
+          children: [
+            _chip('Semua', _kategori.isEmpty, () {
+              _ubahFilter(() => _kategori = '');
+            }),
+            for (final k in pilihanKategori)
+              _chip(k.value, _kategori == k.key, () {
+                _ubahFilter(() => _kategori = k.key);
               }),
-              for (final k in pilihanKategori)
-                _chip(k.value, _kategori == k.key, () {
-                  _kategori = k.key;
-                  _muatUlang();
-                }),
-            ],
-          ),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
-          child: Row(
-            children: [
-              _chip('Semua tipe', _tipe.isEmpty, () {
-                _tipe = '';
-                _muatUlang();
-              }),
-              for (final t in pilihanTipe)
-                _chip(t.value, _tipe == t.key, () {
-                  _tipe = t.key;
-                  _muatUlang();
-                }),
-              const Spacer(),
-              _tombolUrut(),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  // tombol kecil buat ganti urutan katalog
+  Future<void> _bukaFilter() async {
+    var tipe = _tipe;
+    var kondisi = _kondisi;
+    final pilihan = await showModalBottomSheet<(String, String)>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: EcoColors.border,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Filter katalog',
+                              style: TextStyle(
+                                color: EcoColors.navy,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Tutup filter',
+                            onPressed: () => Navigator.pop(sheetContext),
+                            style: IconButton.styleFrom(
+                              backgroundColor: EcoColors.cream,
+                              foregroundColor: EcoColors.navy,
+                            ),
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                      const Text(
+                        'Pilih tipe dan kondisi barang yang kamu cari.',
+                        style: TextStyle(
+                          color: EcoColors.muted,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Tipe barang',
+                        style: TextStyle(
+                          color: EcoColors.navy,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _pilihanFilter('Semua tipe', tipe.isEmpty, () {
+                            setSheetState(() => tipe = '');
+                          }),
+                          for (final item in pilihanTipe)
+                            _pilihanFilter(
+                              item.value,
+                              tipe == item.key,
+                              () => setSheetState(() => tipe = item.key),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Kondisi barang',
+                        style: TextStyle(
+                          color: EcoColors.navy,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          _pilihanFilter('Semua kondisi', kondisi.isEmpty, () {
+                            setSheetState(() => kondisi = '');
+                          }),
+                          for (final item in pilihanKondisi)
+                            _pilihanFilter(
+                              item.value,
+                              kondisi == item.key,
+                              () => setSheetState(() => kondisi = item.key),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Divider(height: 1, color: EcoColors.border),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 1,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            setSheetState(() {
+                              tipe = '';
+                              kondisi = '';
+                            });
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: EcoColors.green,
+                            side: const BorderSide(
+                              color: EcoColors.green,
+                              width: 1.5,
+                            ),
+                            minimumSize: const Size.fromHeight(48),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: const Text(
+                            'Reset',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(sheetContext, (tipe, kondisi)),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: EcoColors.green,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: const StadiumBorder(),
+                          ),
+                          child: const Text(
+                            'Terapkan filter',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (pilihan != null) {
+      _ubahFilter(() {
+        _tipe = pilihan.$1;
+        _kondisi = pilihan.$2;
+      });
+    }
+  }
+
+  Widget _pilihanFilter(String label, bool aktif, VoidCallback onTap) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: aktif,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      selectedColor: EcoColors.green,
+      backgroundColor: Colors.white,
+      side: BorderSide(color: aktif ? EcoColors.green : EcoColors.border),
+      shape: const StadiumBorder(),
+      labelStyle: TextStyle(
+        color: aktif ? Colors.white : EcoColors.navy,
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+  }
+
+  Widget _barisHasil(int jumlah) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      child: Row(
+        children: [
+          Text(
+            '$jumlah barang ditemukan',
+            style: const TextStyle(fontSize: 12, color: EcoColors.muted),
+          ),
+          const Spacer(),
+          _tombolUrut(),
+        ],
+      ),
+    );
+  }
+
   Widget _tombolUrut() {
     const pilihan = {
       'terbaru': 'Terbaru',
@@ -233,8 +440,7 @@ class _KatalogPageState extends State<KatalogPage> {
       initialValue: _urut,
       tooltip: 'Urutkan',
       onSelected: (nilai) {
-        _urut = nilai;
-        _muatUlang();
+        _ubahFilter(() => _urut = nilai);
       },
       itemBuilder: (context) => [
         for (final p in pilihan.entries)
@@ -253,33 +459,31 @@ class _KatalogPageState extends State<KatalogPage> {
             ),
           ),
       ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: EcoColors.border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.swap_vert_rounded, size: 16, color: EcoColors.navy),
-            const SizedBox(width: 4),
-            Text(
-              pilihan[_urut]!,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: EcoColors.navy,
-              ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Urutkan: ',
+            style: TextStyle(fontSize: 12, color: EcoColors.navy),
+          ),
+          Text(
+            pilihan[_urut]!,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: EcoColors.navy,
             ),
-          ],
-        ),
+          ),
+          const Icon(
+            Icons.keyboard_arrow_down,
+            size: 16,
+            color: EcoColors.navy,
+          ),
+        ],
       ),
     );
   }
-  
-  // tampilan tengah layar untuk kosong / error, tetap bisa ditarik buat refresh
+
   Widget _pesanTengah(IconData icon, String judul, String sub, {Widget? aksi}) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -303,74 +507,85 @@ class _KatalogPageState extends State<KatalogPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: EcoColors.cream,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        foregroundColor: EcoColors.navy,
-        automaticallyImplyLeading: false,
-        title: const Text('Katalog',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-      ),
-      body: Column(
-        children: [
-          _header(),
-          _filterBar(),
-          Expanded(
-            child: RefreshIndicator(
-              color: EcoColors.green,
-              onRefresh: _muatUlang,
-              child: FutureBuilder<List<Barang>>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _header(),
+            _filterBar(),
+            Expanded(
+              child: Container(
+                color: EcoColors.cream,
+                child: RefreshIndicator(
+                  color: EcoColors.green,
+                  onRefresh: _muatUlang,
+                  child: FutureBuilder<List<Barang>>(
+                    future: _future,
+                    builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
                       child: CircularProgressIndicator(color: EcoColors.green),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return _pesanTengah(
+                        Icons.wifi_off_rounded,
+                        'Gagal memuat katalog',
+                        'Cek koneksi internet atau server, lalu coba lagi.',
+                        aksi: FilledButton(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: EcoColors.green),
+                          onPressed: _muatUlang,
+                          child: const Text('Coba lagi'),
+                        ),
+                      );
+                    }
+                    final data = snapshot.data ?? [];
+                    if (data.isEmpty) {
+                      return Column(
+                        children: [
+                          _barisHasil(0),
+                          Expanded(
+                            child: _pesanTengah(
+                              Icons.search_off_rounded,
+                              'Barang tidak ditemukan',
+                              'Coba kata kunci atau filter lain.',
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    return Column(
+                      children: [
+                        _barisHasil(data.length),
+                        Expanded(
+                          child: GridView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  mainAxisSpacing: 12,
+                                  crossAxisSpacing: 12,
+                                  mainAxisExtent: 250,
+                                ),
+                            itemCount: data.length,
+                            itemBuilder: (context, i) => BarangCard(
+                              barang: data[i],
+                              onTap: () => _bukaDetail(data[i]),
+                              onToggleWishlist: () => _toggleWishlist(data[i]),
+                            ),
+                          ),
+                        ),
+                      ],
                     );
-                  }
-                  if (snapshot.hasError) {
-                    return _pesanTengah(
-                      Icons.wifi_off_rounded,
-                      'Gagal memuat katalog',
-                      'Cek koneksi internet atau server, lalu coba lagi.',
-                      aksi: FilledButton(
-                        style: FilledButton.styleFrom(
-                            backgroundColor: EcoColors.green),
-                        onPressed: _muatUlang,
-                        child: const Text('Coba lagi'),
-                      ),
-                    );
-                  }
-                  final data = snapshot.data ?? [];
-                  if (data.isEmpty) {
-                    return _pesanTengah(
-                      Icons.search_off_rounded,
-                      'Barang tidak ditemukan',
-                      'Coba kata kunci atau filter lain.',
-                    );
-                  }
-                  return GridView.builder(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      mainAxisExtent: 250,
-                    ),
-                    itemCount: data.length,
-                    itemBuilder: (context, i) => BarangCard(
-                      barang: data[i],
-                      onTap: () => _bukaDetail(data[i]),
-                      onToggleWishlist: () => _toggleWishlist(data[i]),
-                    ),
-                  );
-                },
+                    },
+                  ),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
