@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:pbp_django_auth/pbp_django_auth.dart';
+import 'package:provider/provider.dart';
+import 'package:ecoswap_mobile/config/api_config.dart';
+import 'package:ecoswap_mobile/config/eco_colors.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
 
+// halaman daftar akun, tersambung ke endpoint /auth/register/ di django
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -9,193 +14,232 @@ class RegisterPage extends StatefulWidget {
 }
 
 class _RegisterPageState extends State<RegisterPage> {
-  // buat nampung ketikan data pendaftaran
-  final TextEditingController _usernameController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-  final TextEditingController _confirmPasswordController =
-      TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  final _username = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _konfirmasi = TextEditingController();
+  bool _sembunyi = true;
+  bool _mengirim = false;
+
+  @override
+  void dispose() {
+    _username.dispose();
+    _email.dispose();
+    _password.dispose();
+    _konfirmasi.dispose();
+    super.dispose();
+  }
+
+  void _keLogin() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+  }
+
+  Future<void> _daftar() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _mengirim = true);
+    final request = context.read<CookieRequest>();
+    try {
+      final res = await request.post(
+        ApiConfig.url('/auth/register/'),
+        {
+          'username': _username.text.trim(),
+          'email': _email.text.trim(),
+          'password': _password.text,
+          'password_confirm': _konfirmasi.text,
+        },
+      );
+      if (!mounted) return;
+      if (res['status'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(res['message'] ?? 'Akun berhasil dibuat! Silakan masuk.'),
+          backgroundColor: EcoColors.green,
+        ));
+        _keLogin();
+      } else {
+        _gagal(res['message'] ?? 'Pendaftaran gagal');
+      }
+    } catch (e) {
+      _gagal('Tidak bisa terhubung ke server. Coba lagi sebentar.');
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
+  }
+
+  void _gagal(String pesan) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(pesan), backgroundColor: Colors.red));
+  }
+
+  InputDecoration _dekor(String hint, {Widget? suffix}) => InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(fontSize: 14, color: Colors.grey),
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        suffixIcon: suffix,
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.grey.shade300),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: EcoColors.green, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Colors.red),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Colors.red, width: 1.5),
+        ),
+      );
+
+  Widget _label(String teks) => Padding(
+        padding: const EdgeInsets.only(bottom: 8, top: 16),
+        child: Text(teks,
+            style: const TextStyle(
+                fontSize: 13, fontWeight: FontWeight.bold, color: EcoColors.navy)),
+      );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6EC), // warna krem ecoswap
-      appBar: AppBar(
-        title: const Text(
-          'Daftar Akun EcoSwap',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        backgroundColor: const Color(0xFF00804C), // warna hijau ecoswap
-        foregroundColor: Colors.white,
-      ),
-      body: Center(
-        // biar layarnya aman bisa discroll pas keyboard hp muncul
+      backgroundColor: EcoColors.cream,
+      body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Card(
-            elevation: 4,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(28.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // ikon tambah orang & judul
-                  const Icon(
-                    Icons.person_add_alt_1,
-                    size: 50,
-                    color: Color(0xFF00804C),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Gabung EcoSwap',
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                      size: 20, color: EcoColors.navy),
+                  onPressed: () => Navigator.maybePop(context),
+                ),
+                const SizedBox(height: 20),
+                Image.asset('assets/logo-ecoswap.png', height: 44, fit: BoxFit.contain),
+                const SizedBox(height: 24),
+                const Text('GABUNG KOMUNITAS',
                     style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF001F3F),
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.0,
+                        color: EcoColors.green)),
+                const SizedBox(height: 6),
+                const Text('Buat akun EcoSwap.',
+                    style: TextStyle(
+                        fontSize: 28, fontWeight: FontWeight.w900, color: EcoColors.navy)),
+                const SizedBox(height: 6),
+                const Text('Mulai berbagi barang dengan teman di sekitarmu.',
+                    style: TextStyle(fontSize: 14, color: Colors.black54)),
+                const SizedBox(height: 8),
+
+                _label('Username'),
+                TextFormField(
+                  controller: _username,
+                  decoration: _dekor('Contoh: najwa_s'),
+                  validator: (v) {
+                    final t = (v ?? '').trim();
+                    if (t.isEmpty) return 'Username wajib diisi';
+                    if (!RegExp(r'^[\w.@+-]+$').hasMatch(t)) {
+                      return 'Hanya huruf, angka, dan . _ - tanpa spasi';
+                    }
+                    return null;
+                  },
+                ),
+
+                _label('Email'),
+                TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: _dekor('nama@ui.ac.id'),
+                  validator: (v) {
+                    final t = (v ?? '').trim();
+                    if (t.isEmpty) return 'Email wajib diisi';
+                    return t.contains('@') && t.contains('.') ? null : 'Format email tidak valid';
+                  },
+                ),
+
+                _label('Kata sandi'),
+                TextFormField(
+                  controller: _password,
+                  obscureText: _sembunyi,
+                  decoration: _dekor(
+                    'Minimal 8 karakter, campur huruf & angka',
+                    suffix: IconButton(
+                      icon: Icon(
+                        _sembunyi ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                        color: Colors.grey,
+                      ),
+                      onPressed: () => setState(() => _sembunyi = !_sembunyi),
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Mulai donasi & barter barang bekas kampus',
-                    style: TextStyle(fontSize: 13, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 20),
+                  validator: (v) {
+                    final t = v ?? '';
+                    if (t.length < 8) return 'Minimal 8 karakter';
+                    if (!RegExp(r'[A-Za-z]').hasMatch(t) || !RegExp(r'\d').hasMatch(t)) {
+                      return 'Gunakan kombinasi huruf dan angka';
+                    }
+                    return null;
+                  },
+                ),
 
-                  // kolom ketik username
-                  TextField(
-                    controller: _usernameController,
-                    decoration: InputDecoration(
-                      labelText: 'Username',
-                      prefixIcon: const Icon(Icons.person_outline),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                _label('Konfirmasi kata sandi'),
+                TextFormField(
+                  controller: _konfirmasi,
+                  obscureText: _sembunyi,
+                  decoration: _dekor('Ketik ulang kata sandi'),
+                  validator: (v) => v == _password.text ? null : 'Kata sandi tidak cocok',
+                ),
+                const SizedBox(height: 28),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: EcoColors.green,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: const StadiumBorder(),
                     ),
+                    onPressed: _mengirim ? null : _daftar,
+                    child: _mengirim
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.5, color: Colors.white),
+                          )
+                        : const Text('Daftar Sekarang',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ),
-                  const SizedBox(height: 14),
-
-                  // kolom ketik email
-                  TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: const Icon(Icons.email_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // kolom ketik kata sandi baru
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: 'Kata Sandi (Minimal 8 karakter)',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-
-                  // kolom ketik ulang kata sandi buat konfirmasi
-                  TextField(
-                    controller: _confirmPasswordController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: 'Konfirmasi Kata Sandi',
-                      prefixIcon: const Icon(Icons.lock_reset),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-
-                  // tombol daftar akun baru
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF00804C),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () {
-                        // cek apakah password sama konfirmasinya cocok
-                        if (_passwordController.text !=
-                            _confirmPasswordController.text) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Konfirmasi password tidak cocok!'),
-                            ),
-                          );
-                          return;
-                        }
-
-                        // kalau cocok: infokan berhasil lalu oper ke halaman login
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Pendaftaran berhasil! Silakan masuk.',
-                            ),
-                          ),
-                        );
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const LoginPage(),
-                          ),
-                        );
-                      },
-                      child: const Text(
-                        'Daftar Sekarang',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // tautan balik ke login kalau ternyata sudah punya akun
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Text('Sudah punya akun? '),
-                      GestureDetector(
-                        onTap: () {
-                          // balik lagi ke halaman login
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const LoginPage(),
-                            ),
-                          );
-                        },
-                        child: const Text(
-                          'Masuk di sini',
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text('Sudah punya akun? ', style: TextStyle(color: Colors.black54)),
+                    GestureDetector(
+                      onTap: _keLogin,
+                      child: const Text('Masuk di sini',
                           style: TextStyle(
-                            color: Color(0xFF00804C),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                              color: EcoColors.green, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

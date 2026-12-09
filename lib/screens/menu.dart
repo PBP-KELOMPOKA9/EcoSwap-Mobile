@@ -1,12 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:ecoswap_mobile/widgets/left_drawer.dart';
+import 'package:ecoswap_mobile/config/eco_colors.dart';
+import 'package:ecoswap_mobile/models/barang.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
+import 'package:ecoswap_mobile/screens/main_shell.dart';
 import 'package:ecoswap_mobile/screens/register.dart';
-import 'package:ecoswap_mobile/screens/profile.dart';
+import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
+import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
+import 'package:ecoswap_mobile/services/barang_service.dart';
+import 'package:ecoswap_mobile/services/barang_events.dart';
+import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
+import 'package:ecoswap_mobile/screens/chat/notification_page.dart';
+import 'package:ecoswap_mobile/services/chat_service.dart';
 
-// pakai statefulwidget biar search, filter kategori, dan tombol love bisa berubah langsung
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key});
 
@@ -15,782 +24,643 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> {
-  // controller buat nampung kata kunci di kolom pencarian
   final TextEditingController _searchController = TextEditingController();
-
-  // nyimpan kategori yang lagi dipilih dan kata kunci pencarian
-  String _selectedCategory = 'Semua Barang';
+  String _selectedCategoryKey = '';
   String _searchQuery = '';
+  late BarangService _service;
+  Future<List<Barang>>? _futureBarang;
+  int _jumlahNotifikasiBelumDibaca = 0;
+  Timer? _timerNotifikasi;
 
-  // daftar kategori
-  final List<String> _categories = [
-    'Semua Barang',
-    'Buku',
-    'Furnitur',
-    'Pakaian',
-    'Elektronik',
-  ];
-
-  // data contoh barang sementara (nanti diganti data asli)
-  final List<Map<String, dynamic>> _items = [
-    {
-      'title': 'Buku Kalkulus Purcell',
-      'category': 'Buku',
-      'type': 'Jual',
-      'price': 'Rp 65.000',
-      'icon': Icons.menu_book_rounded,
-      'isFavorite': false,
-    },
-    {
-      'title': 'Rak Susun 3 Tingkat',
-      'category': 'Furnitur',
-      'type': 'Donasi',
-      'price': 'Gratis',
-      'icon': Icons.inventory_2_rounded,
-      'isFavorite': true,
-    },
-    {
-      'title': 'Kemeja Flanel Kampus',
-      'category': 'Pakaian',
-      'type': 'Barter',
-      'price': 'Tukar Barang',
-      'icon': Icons.checkroom_rounded,
-      'isFavorite': false,
-    },
-    {
-      'title': 'Lampu Belajar LED',
-      'category': 'Elektronik',
-      'type': 'Jual',
-      'price': 'Rp 35.000',
-      'icon': Icons.light_rounded,
-      'isFavorite': false,
-    },
+  final List<MapEntry<String, String>> _categories = const [
+    MapEntry('', 'Semua Barang'),
+    MapEntry('buku', 'Buku'),
+    MapEntry('furnitur', 'Furnitur'),
+    MapEntry('pakaian', 'Pakaian'),
+    MapEntry('peralatan_harian', 'Peralatan Harian'),
+    MapEntry('elektronik', 'Elektronik'),
+    MapEntry('lainnya', 'Lainnya'),
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _service = BarangService(context.read<CookieRequest>());
+    _refreshBarang();
+    BarangEvents.perubahan.addListener(_refreshBarang);
+
+    // Ambil jumlah notifikasi saat halaman dibuka
+    _muatJumlahNotifikasi();
+
+    // Cek notifikasi baru setiap 5 detik
+    _timerNotifikasi = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _muatJumlahNotifikasi(),
+    );
+  }
+
+  void _refreshBarang() {
+    setState(() {
+      _futureBarang = _service.fetchKatalog(
+        q: _searchQuery,
+        kategori: _selectedCategoryKey,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _timerNotifikasi?.cancel();
+    BarangEvents.perubahan.removeListener(_refreshBarang);
+    super.dispose();
+  }
+
+  Future<void> _muatJumlahNotifikasi() async {
+    try {
+      final daftarNotifikasi = await ChatService.fetchNotifikasi();
+
+      final jumlah = daftarNotifikasi
+          .where((notifikasi) => !notifikasi.sudahDibaca)
+          .length;
+
+      if (!mounted) return;
+
+      if (_jumlahNotifikasiBelumDibaca != jumlah) {
+        setState(() {
+          _jumlahNotifikasiBelumDibaca = jumlah;
+        });
+      }
+    } catch (e) {
+      // Gagal mengambil notifikasi tidak mengganggu halaman utama.
+    }
+  }
+
+  Future<void> _bukaNotifikasi(CookieRequest request) async {
+    if (!request.loggedIn) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Masuk dulu untuk melihat notifikasi')),
+      );
+      return;
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const NotificationPage()),
+    );
+    await _muatJumlahNotifikasi();
+  }
+
+  Widget _tombolNotifikasi(CookieRequest request) {
+    return Stack(
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: EcoColors.cream,
+            shape: BoxShape.circle,
+          ),
+          child: IconButton(
+            tooltip: 'Notifikasi',
+            onPressed: () => _bukaNotifikasi(request),
+            icon: const Icon(
+              Icons.notifications_none_rounded,
+              color: EcoColors.navy,
+              size: 22,
+            ),
+          ),
+        ),
+        if (_jumlahNotifikasiBelumDibaca > 0)
+          Positioned(
+            right: 6,
+            top: 6,
+            child: Container(
+              padding: const EdgeInsets.all(3),
+              decoration: const BoxDecoration(
+                color: Colors.red,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                _jumlahNotifikasiBelumDibaca > 99
+                    ? '99+'
+                    : '$_jumlahNotifikasiBelumDibaca',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 8,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _header(CookieRequest request) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Image.asset('assets/logo-ecoswap.png', height: 36, fit: BoxFit.contain),
+        if (request.loggedIn) ...[
+          Row(
+            children: [
+              Text(
+                LoginPage.currentUsername.isNotEmpty
+                    ? LoginPage.currentUsername
+                    : 'EcoSwapper',
+                style: const TextStyle(
+                  color: EcoColors.navy,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 10),
+              _tombolNotifikasi(request),
+            ],
+          ),
+        ] else ...[
+          Row(
+            children: [
+              OutlinedButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const LoginPage()),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: EcoColors.green,
+                  side: const BorderSide(color: EcoColors.green, width: 1.5),
+                  minimumSize: const Size(80, 44),
+                  shape: const StadiumBorder(),
+                ),
+                child: const Text(
+                  'Masuk',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const RegisterPage()),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: EcoColors.green,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(78, 44),
+                  shape: const StadiumBorder(),
+                ),
+                child: const Text(
+                  'Daftar',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _heroBanner(CookieRequest request) {
+    final nama = LoginPage.currentUsername;
+    final sapaan = request.loggedIn && nama.isNotEmpty
+        ? 'Halo, $nama! Temukan barang layak pakai dari teman kampus dan kos sekitar.'
+        : request.loggedIn
+        ? 'Halo, EcoSwapper! Temukan barang layak pakai dari teman kampus dan kos sekitar.'
+        : 'Temukan barang layak pakai dari teman kampus dan kos sekitar.';
+
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: EcoColors.green,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: -20,
+            right: -20,
+            child: IgnorePointer(
+              child: CustomPaint(
+                size: const Size(140, 150),
+                painter: _HeroRingsPainter(),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'DARI SEKITAR, UNTUK SEKITAR',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.9,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Barang Lama,',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 36,
+                  fontWeight: FontWeight.w900,
+                  height: 1.05,
+                ),
+              ),
+              const Text(
+                'Cerita Baru.',
+                style: TextStyle(
+                  color: EcoColors.lime,
+                  fontSize: 36,
+                  fontWeight: FontWeight.w900,
+                  height: 1.05,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                sapaan,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                height: 48,
+                padding: const EdgeInsets.fromLTRB(12, 4, 5, 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.search, color: EcoColors.muted, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (value) {
+                          _searchQuery = value.trim();
+                          _refreshBarang();
+                        },
+                        decoration: const InputDecoration(
+                          hintText: 'Cari buku, rak, pakaian...',
+                          hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: EcoColors.muted,
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      height: 38,
+                      child: FilledButton(
+                        onPressed: () {
+                          _searchQuery = _searchController.text.trim();
+                          _refreshBarang();
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: EcoColors.navy,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: const Text(
+                          'Cari',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kategoriChips() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: _categories.map((entry) {
+        final isSelected = _selectedCategoryKey == entry.key;
+        return ChoiceChip(
+          label: Text(entry.key.isEmpty ? 'Semua' : entry.value),
+          selected: isSelected,
+          onSelected: (_) {
+            setState(() => _selectedCategoryKey = entry.key);
+            _refreshBarang();
+          },
+          selectedColor: EcoColors.green,
+          backgroundColor: Colors.white,
+          side: BorderSide(
+            color: isSelected ? EcoColors.green : EcoColors.border,
+          ),
+          shape: const StadiumBorder(),
+          showCheckmark: false,
+          labelStyle: TextStyle(
+            color: isSelected ? Colors.white : EcoColors.navy,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _gridBarang(List<Barang> list) {
+    if (list.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Text(
+          'Belum ada barang tersedia untuk kategori ini.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: EcoColors.muted),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: list.length > 6 ? 6 : list.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        mainAxisExtent: 250,
+      ),
+      itemBuilder: (context, index) {
+        final barang = list[index];
+        return BarangCard(
+          barang: barang,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => DetailBarangPage(barangId: barang.id),
+            ),
+          ),
+          onToggleWishlist: () async {
+            try {
+              final tersimpan = await _service.toggleWishlist(barang.id);
+              if (!context.mounted) return;
+              setState(() => barang.diWishlist = tersimpan);
+            } catch (_) {
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Gagal memperbarui wishlist. Coba lagi.'),
+                  backgroundColor: Colors.red,
+                ),
+              );
+            }
+          },
+        );
+      },
+    );
+  }
+
+  Widget _langkahBerbagi(String nomor, String judul) {
+    return Expanded(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: EcoColors.soft,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              nomor,
+              style: const TextStyle(
+                color: EcoColors.green,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            judul,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 10, color: EcoColors.navy),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kartuAjakan(CookieRequest request) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: EcoColors.border),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'PUNYA BARANG TAK TERPAKAI?',
+            style: TextStyle(
+              color: EcoColors.green,
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Jangan disimpan, bagikan.',
+            style: TextStyle(
+              color: EcoColors.navy,
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            decoration: BoxDecoration(
+              color: EcoColors.cream,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                _langkahBerbagi('1', 'Foto barang'),
+                Container(width: 1, height: 38, color: EcoColors.border),
+                _langkahBerbagi('2', 'Donasi atau jual'),
+                Container(width: 1, height: 38, color: EcoColors.border),
+                _langkahBerbagi('3', 'Janjian ketemu'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: FilledButton(
+              onPressed: () async {
+                if (!request.loggedIn) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Masuk dulu untuk memasang barang'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                  return;
+                }
+                final tersimpan = await Navigator.push<bool>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const FormBarangPage(),
+                  ),
+                );
+                if (tersimpan == true) BarangEvents.beritahu();
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: EcoColors.green,
+                shape: const StadiumBorder(),
+              ),
+              child: const Text(
+                'Tambah Barang',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // cek status apakah user sudah login
     final request = context.watch<CookieRequest>();
 
-    // saring daftar barang sesuai kategori dan teks pencarian
-    final filteredItems = _items.where((item) {
-      final matchesCategory =
-          _selectedCategory == 'Semua Barang' ||
-          item['category'] == _selectedCategory;
-      final matchesSearch = item['title'].toString().toLowerCase().contains(
-        _searchQuery.toLowerCase(),
-      );
-      return matchesCategory && matchesSearch;
-    }).toList();
-
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F6EC), // background krem ecoswap
-      drawer: const LeftDrawer(), // menu drawer samping
+      backgroundColor: EcoColors.cream,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // bagian atas: logo ecoswap, tombol login/signup, dan lonceng notif
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      // tombol buka drawer samping
-                      Builder(
-                        builder: (context) => IconButton(
-                          icon: const Icon(
-                            Icons.menu,
-                            color: Color(0xFF001F3F),
-                          ),
-                          onPressed: () => Scaffold.of(context).openDrawer(),
-                        ),
-                      ),
-                      // logo resmi ecoswap
-                      Image.asset(
-                        'assets/logo-ecoswap.png',
-                        height: 36,
-                        fit: BoxFit.contain,
-                      ),
-                    ],
-                  ),
-
-                  // sebelah kanan: tombol masuk/daftar kalau belum login, atau sapaan akun kalau udah login
-                  Row(
-                    children: [
-                      if (!(request.loggedIn || LoginPage.isDemoLoggedIn)) ...[
-                        // tombol masuk (sign in)
-                        OutlinedButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const LoginPage(),
-                              ),
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF00804C),
-                            side: const BorderSide(color: Color(0xFF00804C)),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                          child: const Text(
-                            'Masuk',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        // tombol daftar (sign up)
-                        ElevatedButton(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const RegisterPage(),
-                              ),
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF001F3F),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                          child: const Text(
-                            'Daftar',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ] else ...[
-                        // kalau sudah login, tampilkan chip nama user
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const ProfilePage(),
-                              ),
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE7F0DC),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Text(
-                              'Halo, ${LoginPage.currentUsername.isNotEmpty ? LoginPage.currentUsername : "EcoSwapper"}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF00804C),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-
-                      // tombol lonceng notifikasi
-                      Stack(
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.grey.shade300),
-                            ),
-                            child: IconButton(
-                              icon: const Icon(
-                                Icons.notifications_none_rounded,
-                                color: Color(0xFF001F3F),
-                                size: 22,
-                              ),
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Ada 3 notifikasi baru!'),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          Positioned(
-                            right: 6,
-                            top: 6,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Text(
-                                '3',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // kartu hero banner hijau
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFDCEAC9),
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'DARI SEKITAR, UNTUK SEKITAR',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.0,
-                        color: Color(0xFF00804C),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Barang Lama,',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                        height: 1.15,
-                        color: Color(0xFF001F3F),
-                      ),
-                    ),
-                    // teks "Cerita Baru."
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      color: const Color(0xFFDCE830),
-                      child: const Text(
-                        'Cerita Baru.',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          height: 1.15,
-                          color: Color(0xFF001F3F),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Beri ruang untuk barangmu menemukan pemilik dan kisah baru di sekitar kampus.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.4,
-                        color: Color(0xFF1F2937),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-
-                    // kotak pencarian bentuk kapsul putih
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(30),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
-                            blurRadius: 8,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Icons.search,
-                            color: Colors.grey,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: TextField(
-                              controller: _searchController,
-                              onChanged: (value) {
-                                // langsung filter barang sambil diketik
-                                setState(() {
-                                  _searchQuery = value;
-                                });
-                              },
-                              decoration: const InputDecoration(
-                                hintText: 'Cari barang di sekitarmu',
-                                hintStyle: TextStyle(
-                                  fontSize: 13,
-                                  color: Colors.grey,
-                                ),
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              setState(() {
-                                _searchQuery = _searchController.text;
-                              });
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF001F3F),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 10,
-                              ),
-                            ),
-                            child: const Text(
-                              'Cari',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    const Row(
-                      children: [
-                        Icon(Icons.check, size: 16, color: Color(0xFF00804C)),
-                        SizedBox(width: 6),
-                        Text(
-                          'Gratis untuk mulai berbagi',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF00804C),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // deretan tombol kategori yang bisa digeser ke samping
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: _categories.map((category) {
-                    final isSelected = _selectedCategory == category;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(category),
-                        selected: isSelected,
-                        onSelected: (_) {
-                          // ubah kategori aktif pas diklik
-                          setState(() {
-                            _selectedCategory = category;
-                          });
-                        },
-                        selectedColor: const Color(0xFFDCE830),
-                        backgroundColor: Colors.white,
-                        labelStyle: TextStyle(
-                          fontSize: 13,
-                          fontWeight: isSelected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: const Color(0xFF001F3F),
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          side: BorderSide(
-                            color: isSelected
-                                ? const Color(0xFFDCE830)
-                                : Colors.grey.shade300,
-                          ),
-                        ),
-                        showCheckmark: false,
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 22),
-
-              // judul bagian katalog barang terbaru
+              _header(request),
+              const SizedBox(height: 20),
+              _heroBanner(request),
+              const SizedBox(height: 26),
               const Text(
                 'BARU DITAMBAHKAN',
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.8,
-                  color: Color(0xFF00804C),
+                  color: EcoColors.green,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1,
                 ),
               ),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Temukan yang kamu butuhkan',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF001F3F),
-                    ),
+              const SizedBox(height: 5),
+              const Text(
+                'Temukan barang yang kamu\nbutuhkan',
+                style: TextStyle(
+                  color: EcoColors.navy,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  height: 1.15,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _kategoriChips(),
+              const SizedBox(height: 14),
+              FutureBuilder<List<Barang>>(
+                future: _futureBarang,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: EcoColors.green,
+                        ),
+                      ),
+                    );
+                  }
+                  if (snapshot.hasError) {
+                    return const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 24),
+                      child: Text(
+                        'Barang belum dapat dimuat. Coba lagi sebentar.',
+                        style: TextStyle(color: EcoColors.muted),
+                      ),
+                    );
+                  }
+                  return _gridBarang(snapshot.data ?? []);
+                },
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => MainShell.of(context)?.pindahTab(1),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: EcoColors.green,
+                    side: const BorderSide(color: EcoColors.green, width: 1.5),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: const StadiumBorder(),
                   ),
-                  TextButton(
-                    onPressed: () {
-                      setState(() {
-                        _selectedCategory = 'Semua Barang';
-                        _searchQuery = '';
-                        _searchController.clear();
-                      });
-                    },
-                    child: const Text(
-                      'Lihat semua',
-                      style: TextStyle(
-                        color: Color(0xFF00804C),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  child: const Text(
+                    'Lihat barang lainnya',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              // grid 2 kolom buat nampilin kartu kartu barang
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: filteredItems.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 0.78,
-                ),
-                itemBuilder: (context, index) {
-                  final item = filteredItems[index];
-                  final isDonasi = item['type'] == 'Donasi';
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // area gambar produk + badge tipe + tombol love
-                        Expanded(
-                          child: Container(
-                            width: double.infinity,
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFE7F0DC),
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(16),
-                              ),
-                            ),
-                            child: Stack(
-                              children: [
-                                Center(
-                                  child: Icon(
-                                    item['icon'] as IconData,
-                                    size: 52,
-                                    color: const Color(0xFF00804C),
-                                  ),
-                                ),
-                                // badge tipe (Jual / Donasi / Barter)
-                                Positioned(
-                                  top: 8,
-                                  left: 8,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isDonasi
-                                          ? const Color(0xFF00804C)
-                                          : const Color(0xFF001F3F),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      item['type'],
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                // tombol love (wishlist)
-                                Positioned(
-                                  top: 6,
-                                  right: 6,
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      setState(() {
-                                        item['isFavorite'] =
-                                            !item['isFavorite'];
-                                      });
-                                    },
-                                    child: CircleAvatar(
-                                      radius: 15,
-                                      backgroundColor: Colors.white,
-                                      child: Icon(
-                                        item['isFavorite']
-                                            ? Icons.favorite
-                                            : Icons.favorite_border,
-                                        size: 16,
-                                        color: item['isFavorite']
-                                            ? Colors.red
-                                            : const Color(0xFF001F3F),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        // info kategori, nama barang, dan harga
-                        Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item['category'],
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                item['title'],
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: Color(0xFF001F3F),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                item['price'],
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF00804C),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 20),
-            ],
-          ),
-        ),
-      ),
-
-      // bar navigasi bawah: beranda, katalog, tombol tambah (+), chat, profil
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.06),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildBottomItem(
-                icon: Icons.home_outlined,
-                label: 'Beranda',
-                isActive: true,
-                onTap: () {},
-              ),
-              _buildBottomItem(
-                icon: Icons.grid_view_rounded,
-                label: 'Katalog',
-                isActive: false,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Halaman Katalog segera hadir!'),
-                    ),
-                  );
-                },
-              ),
-              // tombol tengah (+) buat tambah barang baru
-              GestureDetector(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Fitur Tambah Barang segera hadir!'),
-                    ),
-                  );
-                },
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFDCE830),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        color: Color(0xFF001F3F),
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Tambah',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF00804C),
-                      ),
-                    ),
-                  ],
                 ),
               ),
-              _buildBottomItem(
-                icon: Icons.chat_bubble_outline_rounded,
-                label: 'Chat',
-                isActive: false,
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Fitur Chat segera hadir!')),
-                  );
-                },
-              ),
-              // tombol profil langsung buka halaman profil saya
-              _buildBottomItem(
-                icon: Icons.person_outline_rounded,
-                label: 'Profil',
-                isActive: false,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ProfilePage(),
-                    ),
-                  );
-                },
-              ),
+              const SizedBox(height: 28),
+              _kartuAjakan(request),
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  // cetakan item navigasi bawah biar rapi dan ga ngetik ulang
-  Widget _buildBottomItem({
-    required IconData icon,
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    final color = isActive ? const Color(0xFF00804C) : Colors.grey.shade600;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+class _HeroRingsPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.14)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final center = Offset(size.width, 0);
+    for (var radius = 36.0; radius <= 132; radius += 16) {
+      canvas.drawCircle(center, radius, paint);
+    }
   }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

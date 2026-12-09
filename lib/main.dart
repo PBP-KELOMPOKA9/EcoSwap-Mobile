@@ -1,29 +1,34 @@
 import 'package:flutter/material.dart';
+
+import 'package:google_fonts/google_fonts.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:ecoswap_mobile/screens/menu.dart';
+import 'package:ecoswap_mobile/screens/splash_screen.dart';
 
 // fungsi main: titik awal pertama kali aplikasi dijalankan
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final request = CookieRequest();
+  await request.init();
+  runApp(MyApp(request: request));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final CookieRequest? request;
+
+  const MyApp({super.key, this.request});
 
   @override
   Widget build(BuildContext context) {
     // bungkus pakai provider biar sesi login cookierequest bisa dipake di seluruh halaman
-    return Provider(
-      create: (_) {
-        CookieRequest request = CookieRequest();
-        return request;
-      },
+    return Provider<CookieRequest>(
+      create: (_) => request ?? CookieRequest(),
       child: MaterialApp(
         title: 'EcoSwap Mobile',
-        // atur tema warna
+        // atur tema warna dan font aplikasi (Plus Jakarta Sans)
         theme: ThemeData(
           useMaterial3: true,
+          fontFamily: GoogleFonts.plusJakartaSans().fontFamily,
           colorScheme: ColorScheme.fromSeed(
             seedColor: const Color(0xFF00804C), // hijau ecoswap
             primary: const Color(0xFF00804C),
@@ -31,8 +36,8 @@ class MyApp extends StatelessWidget {
           ),
           scaffoldBackgroundColor: const Color(0xFFF5F6EC), // background krem
         ),
-        // halaman yang pertama kali kebuka pas aplikasi dinyalakan
-        home: const MyHomePage(),
+        // halaman pembuka sebelum masuk ke aplikasi
+        home: const SplashScreen(),
       ),
     );
   }

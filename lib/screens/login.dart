@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:ecoswap_mobile/screens/menu.dart';
+import 'package:ecoswap_mobile/screens/main_shell.dart';
 import 'package:ecoswap_mobile/screens/register.dart';
+import 'package:ecoswap_mobile/config/api_config.dart';
+import 'package:ecoswap_mobile/services/chat_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
-  // penanda status login sementara kalau server django belum aktif
-  static bool isDemoLoggedIn = false;
   static String currentUsername = '';
 
   @override
@@ -63,7 +63,7 @@ class _LoginPageState extends State<LoginPage> {
                               Navigator.pushReplacement(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => const MyHomePage(),
+                                  builder: (context) => const MainShell(),
                                 ),
                               );
                             }
@@ -232,9 +232,22 @@ class _LoginPageState extends State<LoginPage> {
                               }
 
                               try {
+                                // Ambil token CSRF jika endpoint tersedia di server
+                                try {
+                                  final csrfResponse = await request.get(
+                                    ApiConfig.url('/auth/csrf/'),
+                                  );
+                                  final csrfToken = csrfResponse['csrfToken'];
+                                  if (csrfToken != null) {
+                                    request.headers['X-CSRFToken'] = csrfToken;
+                                  }
+                                } catch (_) {
+                                  // lanjut login langsung jika endpoint csrf belum ada di server
+                                }
+
                                 // kirim data login ke backend django
                                 final response = await request.login(
-                                  "http://127.0.0.1:8000/login/", // atau url pws
+                                  ApiConfig.url('/auth/login/'),
                                   {'username': username, 'password': password},
                                 );
 
@@ -245,16 +258,30 @@ class _LoginPageState extends State<LoginPage> {
                                       "Selamat datang kembali!";
                                   String uname =
                                       response['username'] ?? username;
-                                  LoginPage.isDemoLoggedIn = true;
                                   LoginPage.currentUsername = uname;
+
+                                  // Minta token khusus untuk mengakses API chat
+                                  String pesanChat = '';
+
+                                  try {
+                                    await ChatService.ambilToken(
+                                      username,
+                                      password,
+                                    );
+                                    debugPrint('TOKEN CHAT BERHASIL DIPEROLEH');
+                                  } catch (e) {
+                                    // Login utama tetap berhasil meskipun token chat gagal diperoleh
+                                    debugPrint('GAGAL MENGAMBIL TOKEN CHAT');
+                                    pesanChat =
+                                        ' Namun, fitur chat sementara belum dapat digunakan. $e';
+                                  }
 
                                   if (context.mounted) {
                                     // langsung pindah ke halaman beranda utama
                                     Navigator.pushReplacement(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (context) =>
-                                            const MyHomePage(),
+                                        builder: (context) => const MainShell(),
                                       ),
                                     );
                                     // munculin notifikasi di bawah layar
@@ -263,7 +290,7 @@ class _LoginPageState extends State<LoginPage> {
                                       ..showSnackBar(
                                         SnackBar(
                                           content: Text(
-                                            "$message Selamat datang, $uname.",
+                                            "$message Selamat datang, $uname.$pesanChat",
                                           ),
                                         ),
                                       );
@@ -291,25 +318,17 @@ class _LoginPageState extends State<LoginPage> {
                                   }
                                 }
                               } catch (e) {
-                                // tandai sudah login
-                                LoginPage.isDemoLoggedIn = true;
-                                LoginPage.currentUsername = username;
-
                                 if (context.mounted) {
-                                  Navigator.pushReplacement(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const MyHomePage(),
-                                    ),
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Selamat datang, $username!',
+                                  ScaffoldMessenger.of(context)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Login gagal: ${e.toString().replaceFirst('Exception: ', '')}',
+                                        ),
+                                        backgroundColor: Colors.red,
                                       ),
-                                      backgroundColor: const Color(0xFF00804C),
-                                    ),
-                                  );
+                                    );
                                 }
                               }
                             },
