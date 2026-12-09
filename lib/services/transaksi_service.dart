@@ -45,6 +45,16 @@ class TransaksiService {
     return (res['message'] ?? 'Status transaksi diperbarui').toString();
   }
 
+  // pembayaran simulasi: metode = cod, transfer, atau ewallet
+  Future<String> bayar(int transaksiId, String metode) async {
+    final res = await request.post(
+      ApiConfig.url('/api/transaksi/$transaksiId/bayar/'),
+      {'metode': metode},
+    );
+    _cekError(res);
+    return (res['message'] ?? 'Pembayaran berhasil').toString();
+  }
+
   // ===== profil =====
   Future<ProfilSaya> fetchProfil() async {
     final res = await request.get(ApiConfig.url('/api/profil/'));

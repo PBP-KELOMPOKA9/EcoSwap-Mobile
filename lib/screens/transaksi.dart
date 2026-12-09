@@ -8,6 +8,7 @@ import 'package:ecoswap_mobile/services/barang_events.dart';
 import 'package:ecoswap_mobile/services/transaksi_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
 import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
+import 'package:ecoswap_mobile/screens/pembayaran_page.dart';
 
 // manajemen transaksi: permintaan masuk, pengajuan saya, dan riwayat
 class TransaksiPage extends StatefulWidget {
@@ -107,6 +108,17 @@ class _TransaksiPageState extends State<TransaksiPage> {
       _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
     } finally {
       if (mounted) setState(() => _sedangProses.remove(t.id));
+    }
+  }
+
+  Future<void> _bayar(Transaksi t) async {
+    final lunas = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => PembayaranPage(transaksi: t)),
+    );
+    if (lunas == true) {
+      BarangEvents.beritahu();
+      await _muat();
     }
   }
 
@@ -290,6 +302,18 @@ class _TransaksiPageState extends State<TransaksiPage> {
         child: const Text('Terima'),
       ));
     }
+    if (t.aksi.contains('bayar')) {
+      tambah(FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: EcoColors.lime,
+          foregroundColor: EcoColors.navy,
+          shape: bentuk,
+        ),
+        onPressed: () => _bayar(t),
+        icon: const Icon(Icons.payments_outlined, size: 18),
+        label: const Text('Bayar', style: TextStyle(fontWeight: FontWeight.w800)),
+      ));
+    }
     if (t.aksi.contains('selesai')) {
       tambah(FilledButton(
         style: FilledButton.styleFrom(backgroundColor: EcoColors.navy, shape: bentuk),
@@ -366,6 +390,11 @@ class _TransaksiPageState extends State<TransaksiPage> {
               ],
             ),
           ),
+          if (t.pembayaran.perlu && (t.status == 'diterima' || t.status == 'selesai'))
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: _infoBayar(t),
+            ),
           if (!ringkas && t.pesan.isNotEmpty) ...[
             const SizedBox(height: 10),
             Container(
@@ -391,6 +420,37 @@ class _TransaksiPageState extends State<TransaksiPage> {
               ),
             ),
           if (!ringkas) _tombolAksi(t),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoBayar(Transaksi t) {
+    final p = t.pembayaran;
+    final lunas = p.lunas;
+    final warna = lunas ? EcoColors.green : const Color(0xFFB7791F);
+    final teks = lunas
+        ? (p.metode == 'cod'
+            ? 'Bayar di tempat (COD) · ${t.barang.hargaLabel}'
+            : 'Lunas via ${p.metodeLabel} · ${t.barang.hargaLabel}')
+        : (t.peran == 'pemohon'
+            ? 'Selesaikan pembayaran ${t.barang.hargaLabel}'
+            : 'Menunggu pembayaran dari pembeli');
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: warna.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(lunas ? Icons.verified_rounded : Icons.schedule_rounded, size: 16, color: warna),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(teks,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: warna)),
+          ),
         ],
       ),
     );
