@@ -58,6 +58,13 @@ class _KatalogPageState extends State<KatalogPage> {
     }
   }
 
+  void _ubahFilter(VoidCallback ubah) {
+    setState(() {
+      ubah();
+      _future = _ambilData();
+    });
+  }
+
   Future<void> _toggleWishlist(Barang barang) async {
     final sebelumnya = barang.diWishlist;
     setState(() => barang.diWishlist = !sebelumnya); // langsung berubah biar terasa cepat
@@ -103,14 +110,14 @@ class _KatalogPageState extends State<KatalogPage> {
         selected: aktif,
         onSelected: (_) => onTap(),
         showCheckmark: false,
-        selectedColor: EcoColors.lime,
+        selectedColor: EcoColors.green,
         backgroundColor: Colors.white,
-        side: BorderSide(color: aktif ? EcoColors.lime : EcoColors.border),
+        side: BorderSide(color: aktif ? EcoColors.green : EcoColors.border),
         shape: const StadiumBorder(),
-        labelStyle: const TextStyle(
+        labelStyle: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: EcoColors.navy,
+          color: aktif ? Colors.white : EcoColors.navy,
         ),
       ),
     );
@@ -189,13 +196,11 @@ class _KatalogPageState extends State<KatalogPage> {
           child: Row(
             children: [
               _chip('Semua', _kategori.isEmpty, () {
-                _kategori = '';
-                _muatUlang();
+                _ubahFilter(() => _kategori = '');
               }),
               for (final k in pilihanKategori)
                 _chip(k.value, _kategori == k.key, () {
-                  _kategori = k.key;
-                  _muatUlang();
+                  _ubahFilter(() => _kategori = k.key);
                 }),
             ],
           ),
@@ -205,13 +210,11 @@ class _KatalogPageState extends State<KatalogPage> {
           child: Row(
             children: [
               _chip('Semua tipe', _tipe.isEmpty, () {
-                _tipe = '';
-                _muatUlang();
+                _ubahFilter(() => _tipe = '');
               }),
               for (final t in pilihanTipe)
                 _chip(t.value, _tipe == t.key, () {
-                  _tipe = t.key;
-                  _muatUlang();
+                  _ubahFilter(() => _tipe = t.key);
                 }),
               const Spacer(),
               _tombolUrut(),
@@ -233,8 +236,7 @@ class _KatalogPageState extends State<KatalogPage> {
       initialValue: _urut,
       tooltip: 'Urutkan',
       onSelected: (nilai) {
-        _urut = nilai;
-        _muatUlang();
+        _ubahFilter(() => _urut = nilai);
       },
       itemBuilder: (context) => [
         for (final p in pilihan.entries)
