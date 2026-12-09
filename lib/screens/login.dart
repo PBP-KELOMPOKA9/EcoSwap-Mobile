@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/main_shell.dart';
 import 'package:ecoswap_mobile/screens/register.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
+import 'package:ecoswap_mobile/services/chat_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -231,6 +232,19 @@ class _LoginPageState extends State<LoginPage> {
                               }
 
                               try {
+                                // Ambil token CSRF dari Django
+                                final csrfResponse = await request.get(
+                                  ApiConfig.url('/auth/csrf/'),
+                                );
+
+                                final csrfToken = csrfResponse['csrfToken'];
+
+                                // Masukkan token ke header request
+                                request.headers['X-CSRFToken'] = csrfToken;
+                                debugPrint(
+                                  'CSRF TOKEN BERHASIL DIAMBIL: ${csrfToken != null}',
+                                );
+
                                 // kirim data login ke backend django
                                 final response = await request.login(
                                   ApiConfig.url('/auth/login/'),
@@ -246,13 +260,28 @@ class _LoginPageState extends State<LoginPage> {
                                       response['username'] ?? username;
                                   LoginPage.currentUsername = uname;
 
+                                  // Minta token khusus untuk mengakses API chat
+                                  String pesanChat = '';
+
+                                  try {
+                                    await ChatService.ambilToken(
+                                      username,
+                                      password,
+                                    );
+                                    debugPrint('TOKEN CHAT BERHASIL DIPEROLEH');
+                                  } catch (e) {
+                                    // Login utama tetap berhasil meskipun token chat gagal diperoleh
+                                    debugPrint('GAGAL MENGAMBIL TOKEN CHAT');
+                                    pesanChat =
+                                        ' Namun, fitur chat sementara belum dapat digunakan. $e';
+                                  }
+
                                   if (context.mounted) {
                                     // langsung pindah ke halaman beranda utama
                                     Navigator.pushReplacement(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (context) =>
-                                            const MainShell(),
+                                        builder: (context) => const MainShell(),
                                       ),
                                     );
                                     // munculin notifikasi di bawah layar
@@ -261,7 +290,7 @@ class _LoginPageState extends State<LoginPage> {
                                       ..showSnackBar(
                                         SnackBar(
                                           content: Text(
-                                            "$message Selamat datang, $uname.",
+                                            "$message Selamat datang, $uname.$pesanChat",
                                           ),
                                         ),
                                       );

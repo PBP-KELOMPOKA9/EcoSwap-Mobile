@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +14,8 @@ import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
 import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
 import 'package:ecoswap_mobile/services/barang_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
+import 'package:ecoswap_mobile/screens/chat/notification_page.dart';
+import 'package:ecoswap_mobile/services/chat_service.dart';
 
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key});
@@ -26,6 +30,8 @@ class _MyHomePageState extends State<MyHomePage> {
   String _searchQuery = '';
   late BarangService _service;
   Future<List<Barang>>? _futureBarang;
+  int _jumlahNotifikasiBelumDibaca = 0;
+  Timer? _timerNotifikasi;
 
   final List<MapEntry<String, String>> _categories = const [
     MapEntry('', 'Semua Barang'),
@@ -42,6 +48,15 @@ class _MyHomePageState extends State<MyHomePage> {
     super.initState();
     _service = BarangService(context.read<CookieRequest>());
     _refreshBarang();
+
+    // Ambil jumlah notifikasi saat halaman dibuka
+    _muatJumlahNotifikasi();
+
+    // Cek notifikasi baru setiap 5 detik
+    _timerNotifikasi = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _muatJumlahNotifikasi(),
+    );
   }
 
   void _refreshBarang() {
@@ -56,11 +71,32 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _timerNotifikasi?.cancel();
     super.dispose();
   }
 
   void _pindahKeKatalogTab() {
     MainShell.of(context)?.pindahTab(1);
+  }
+
+  Future<void> _muatJumlahNotifikasi() async {
+    try {
+      final daftarNotifikasi = await ChatService.fetchNotifikasi();
+
+      final jumlah = daftarNotifikasi
+          .where((notifikasi) => !notifikasi.sudahDibaca)
+          .length;
+
+      if (!mounted) return;
+
+      if (_jumlahNotifikasiBelumDibaca != jumlah) {
+        setState(() {
+          _jumlahNotifikasiBelumDibaca = jumlah;
+        });
+      }
+    } catch (e) {
+      // Gagal mengambil notifikasi tidak mengganggu halaman utama.
+    }
   }
 
   @override
@@ -182,7 +218,7 @@ class _MyHomePageState extends State<MyHomePage> {
                         const SizedBox(width: 8),
                       ],
 
-                                            // tombol lonceng: buka permintaan transaksi yang masuk
+                      // Tombol notifikasi transaksi
                       Container(
                         decoration: BoxDecoration(
                           color: Colors.white,
@@ -200,11 +236,14 @@ class _MyHomePageState extends State<MyHomePage> {
                             if (!request.loggedIn) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Masuk dulu untuk melihat transaksi'),
+                                  content: Text(
+                                    'Masuk dulu untuk melihat transaksi',
+                                  ),
                                 ),
                               );
                               return;
                             }
+
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -213,6 +252,74 @@ class _MyHomePageState extends State<MyHomePage> {
                             );
                           },
                         ),
+                      ),
+
+                      const SizedBox(width: 8),
+
+                      // Tombol notifikasi chat
+                      Stack(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.grey.shade300),
+                            ),
+                            child: IconButton(
+                              tooltip: 'Notifikasi chat',
+                              icon: const Icon(
+                                Icons.notifications_none_rounded,
+                                color: EcoColors.navy,
+                                size: 22,
+                              ),
+                              onPressed: () async {
+                                if (!request.loggedIn) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Silahkan login terlebih dahulu untuk melihat notifikasi.',
+                                      ),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                  return;
+                                }
+
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) =>
+                                        const NotificationPage(),
+                                  ),
+                                );
+
+                                await _muatJumlahNotifikasi();
+                              },
+                            ),
+                          ),
+                          if (_jumlahNotifikasiBelumDibaca > 0)
+                            Positioned(
+                              right: 6,
+                              top: 6,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  _jumlahNotifikasiBelumDibaca > 99
+                                      ? '99+'
+                                      : '$_jumlahNotifikasiBelumDibaca',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),
@@ -418,8 +525,11 @@ class _MyHomePageState extends State<MyHomePage> {
                           ),
                         ),
                         SizedBox(width: 2),
-                        Icon(Icons.arrow_forward_rounded,
-                            size: 16, color: EcoColors.green),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 16,
+                          color: EcoColors.green,
+                        ),
                       ],
                     ),
                   ),
@@ -477,7 +587,9 @@ class _MyHomePageState extends State<MyHomePage> {
                     return const Padding(
                       padding: EdgeInsets.symmetric(vertical: 40),
                       child: Center(
-                        child: CircularProgressIndicator(color: EcoColors.green),
+                        child: CircularProgressIndicator(
+                          color: EcoColors.green,
+                        ),
                       ),
                     );
                   }
@@ -493,8 +605,11 @@ class _MyHomePageState extends State<MyHomePage> {
                       ),
                       child: const Column(
                         children: [
-                          Icon(Icons.inbox_outlined,
-                              size: 40, color: Colors.grey),
+                          Icon(
+                            Icons.inbox_outlined,
+                            size: 40,
+                            color: Colors.grey,
+                          ),
                           SizedBox(height: 8),
                           Text(
                             'Belum ada barang tersedia untuk kategori ini.',
@@ -509,12 +624,13 @@ class _MyHomePageState extends State<MyHomePage> {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: list.length > 6 ? 6 : list.length,
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 0.72,
-                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          childAspectRatio: 0.72,
+                        ),
                     itemBuilder: (context, index) {
                       final barang = list[index];
                       return BarangCard(
@@ -530,8 +646,9 @@ class _MyHomePageState extends State<MyHomePage> {
                         },
                         onToggleWishlist: () async {
                           try {
-                            final tersimpan =
-                            await _service.toggleWishlist(barang.id);
+                            final tersimpan = await _service.toggleWishlist(
+                              barang.id,
+                            );
                             setState(() {
                               barang.diWishlist = tersimpan;
                             });
@@ -559,10 +676,7 @@ class _MyHomePageState extends State<MyHomePage> {
                   ),
                   child: const Text(
                     'Tampilkan Lebih Banyak',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
@@ -582,7 +696,9 @@ class _MyHomePageState extends State<MyHomePage> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFE7F0DC),
                         borderRadius: BorderRadius.circular(12),
@@ -619,8 +735,7 @@ class _MyHomePageState extends State<MyHomePage> {
                       iconBg: EcoColors.lime,
                       iconColor: EcoColors.navy,
                       title: 'Foto barangmu',
-                      description:
-                      'Ambil foto yang jelas dan ceritakan kondisi barang dengan jujur.',
+                      description: 'Ambil foto yang jelas dan ceritakan kondisi barang dengan jujur.',
                     ),
                     const SizedBox(height: 14),
 
@@ -631,8 +746,7 @@ class _MyHomePageState extends State<MyHomePage> {
                       iconBg: EcoColors.green,
                       iconColor: Colors.white,
                       title: 'Pilih donasi atau jual',
-                      description:
-                      'Berikan gratis atau tentukan harga ramah kantong untuk komunitas.',
+                      description: 'Berikan gratis atau tentukan harga ramah kantong untuk komunitas.',
                     ),
                     const SizedBox(height: 14),
 
@@ -643,8 +757,7 @@ class _MyHomePageState extends State<MyHomePage> {
                       iconBg: EcoColors.navy,
                       iconColor: Colors.white,
                       title: 'Janjian di sekitar',
-                      description:
-                      'Atur waktu dan lokasi temu yang aman di area kampus atau kos.',
+                      description: 'Atur waktu dan lokasi temu yang aman di area kampus atau kos.',
                     ),
                   ],
                 ),

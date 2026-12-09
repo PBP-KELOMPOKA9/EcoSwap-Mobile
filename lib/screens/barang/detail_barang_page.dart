@@ -11,6 +11,9 @@ import 'package:ecoswap_mobile/screens/barang/lokasi_picker_page.dart';
 import 'package:ecoswap_mobile/services/lokasi_service.dart';
 import 'package:ecoswap_mobile/services/transaksi_service.dart';
 import 'package:ecoswap_mobile/screens/transaksi.dart';
+import 'package:ecoswap_mobile/screens/login.dart';
+import 'package:ecoswap_mobile/screens/chat/chat_room_page.dart';
+import 'package:ecoswap_mobile/services/chat_service.dart';
 
 // halaman detail barang. tampilan bawahnya beda untuk pemilik dan pencari
 class DetailBarangPage extends StatefulWidget {
@@ -140,11 +143,38 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
     }
   }
 
-  void _chatPemilik(Barang barang) {
-    // TODO integrasi modul 5 (juan): buka ruang chat dengan barang.id dan barang.pemilikId
-    _snack(
-      'Chat dengan ${barang.pemilikUsername} akan tersambung ke modul chat',
-    );
+  Future<void> _chatPemilik(Barang barang) async {
+    try {
+      // Memulai atau mengambil percakapan dengan pemilik barang.
+      final percakapan = await ChatService.mulaiPercakapan(barang.id);
+
+      if (!mounted) return;
+
+      // Tentukan username lawan bicara.
+      final usernameSaya = LoginPage.currentUsername;
+
+      final lawanBicara = percakapan.pembeli == usernameSaya
+          ? percakapan.penjual
+          : percakapan.pembeli;
+
+      // Buka halaman ruang chat.
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ChatRoomPage(
+            percakapan: percakapan,
+            lawanBicara: lawanBicara,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      _snack(
+        'Gagal membuka chat: ${e.toString().replaceFirst('Exception: ', '')}',
+        error: true,
+      );
+    }
   }
 
   Future<void> _editBarang(Barang barang) async {

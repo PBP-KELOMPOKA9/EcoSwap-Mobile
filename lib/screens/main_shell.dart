@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecoswap_mobile/screens/login.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/config/eco_colors.dart';
@@ -7,6 +8,7 @@ import 'package:ecoswap_mobile/screens/profile.dart';
 import 'package:ecoswap_mobile/screens/barang/katalog_page.dart';
 import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
 import 'package:ecoswap_mobile/services/barang_events.dart';
+import 'package:ecoswap_mobile/screens/chat/chat_list_page.dart';
 
 class MainShell extends StatefulWidget {
   final int tabAwal;
@@ -25,7 +27,7 @@ class MainShellState extends State<MainShell> {
   final List<Widget> _halaman = const [
     MyHomePage(),
     KatalogPage(),
-    _ChatSementaraPage(),
+    ChatListPage(),
     ProfilePage(),
   ];
 
@@ -152,40 +154,6 @@ class MainShellState extends State<MainShell> {
                 _item(Icons.person_outline_rounded, Icons.person_rounded, 'Profil', 3),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ChatSementaraPage extends StatelessWidget {
-  const _ChatSementaraPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: EcoColors.cream,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        foregroundColor: EcoColors.navy,
-        automaticallyImplyLeading: false,
-        title: const Text('Chat',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-      ),
-      body: const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.chat_bubble_outline_rounded, size: 48, color: EcoColors.green),
-              SizedBox(height: 12),
-              Text('Fitur chat segera hadir',
-                  style: TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w600, color: EcoColors.navy)),
-            ],
           ),
         ),
       ),
