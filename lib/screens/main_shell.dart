@@ -23,13 +23,6 @@ class MainShell extends StatefulWidget {
 class MainShellState extends State<MainShell> {
   late int _tab;
 
-  final List<Widget> _halaman = const [
-    MyHomePage(),
-    KatalogPage(),
-    ChatListPage(),
-    ProfilePage(),
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -129,7 +122,15 @@ class MainShellState extends State<MainShell> {
         if (!didPop) pindahTab(0);
       },
       child: Scaffold(
-        body: IndexedStack(index: _tab, children: _halaman),
+        body: IndexedStack(
+          index: _tab,
+          children: [
+            const MyHomePage(),
+            const KatalogPage(),
+            ChatListPage(isActive: _tab == 2),
+            const ProfilePage(),
+          ],
+        ),
         bottomNavigationBar: Container(
           decoration: BoxDecoration(
             color: Colors.white,

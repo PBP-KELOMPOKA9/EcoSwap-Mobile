@@ -8,7 +8,9 @@ import 'package:ecoswap_mobile/screens/chat/chat_room_page.dart';
 import 'package:ecoswap_mobile/screens/chat/notification_page.dart';
 
 class ChatListPage extends StatefulWidget {
-  const ChatListPage({super.key});
+  final bool isActive;
+
+  const ChatListPage({super.key, this.isActive = false});
 
   @override
   State<ChatListPage> createState() => _ChatListPageState();
@@ -37,6 +39,17 @@ class _ChatListPageState extends State<ChatListPage> {
       const Duration(seconds: 5),
       (_) => _muatJumlahNotifikasi(),
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatListPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    // Memuat ulang percakapan ketika tab Chat dibuka.
+    if (!oldWidget.isActive && widget.isActive) {
+      _muatUlang();
+      _muatJumlahNotifikasi();
+    }
   }
 
   // Mengambil jumlah notifikasi yang belum dibaca.
@@ -87,10 +100,8 @@ class _ChatListPageState extends State<ChatListPage> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => ChatRoomPage(
-          percakapan: percakapan,
-          lawanBicara: lawanBicara,
-        ),
+        builder: (context) =>
+            ChatRoomPage(percakapan: percakapan, lawanBicara: lawanBicara),
       ),
     );
 
@@ -105,9 +116,7 @@ class _ChatListPageState extends State<ChatListPage> {
   Future<void> _bukaNotifikasi() async {
     await Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) => const NotificationPage(),
-      ),
+      MaterialPageRoute(builder: (context) => const NotificationPage()),
     );
 
     if (!mounted) return;
@@ -184,9 +193,7 @@ class _ChatListPageState extends State<ChatListPage> {
         builder: (context, snapshot) {
           // Sedang mengambil data dari backend.
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
 
           // Terjadi kesalahan ketika mengambil data.
@@ -211,10 +218,7 @@ class _ChatListPageState extends State<ChatListPage> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      '${snapshot.error}',
-                      textAlign: TextAlign.center,
-                    ),
+                    Text('${snapshot.error}', textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
                       onPressed: _muatUlang,
@@ -269,8 +273,7 @@ class _ChatListPageState extends State<ChatListPage> {
             child: ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: percakapan.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: 10),
+              separatorBuilder: (context, index) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final item = percakapan[index];
                 final lawanBicara = _namaLawanBicara(item);
