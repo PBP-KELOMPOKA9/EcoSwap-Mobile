@@ -7,7 +7,7 @@ import 'package:ecoswap_mobile/models/transaksi.dart';
 import 'package:ecoswap_mobile/services/barang_events.dart';
 import 'package:ecoswap_mobile/services/transaksi_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
-import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
+import 'package:ecoswap_mobile/screens/detail_transaksi_page.dart';
 import 'package:ecoswap_mobile/screens/pembayaran_page.dart';
 
 // manajemen transaksi: permintaan masuk, pengajuan saya, dan riwayat
@@ -140,11 +140,12 @@ class _TransaksiPageState extends State<TransaksiPage> {
       ));
   }
 
-  Future<void> _bukaBarang(Transaksi t) async {
-    await Navigator.push(
+  Future<void> _bukaDetail(Transaksi t) async {
+    final berubah = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => DetailBarangPage(barangId: t.barang.id)),
+      MaterialPageRoute(builder: (_) => DetailTransaksiPage(transaksiId: t.id)),
     );
+    if (berubah == true) BarangEvents.beritahu();
     _muat();
   }
 
@@ -314,6 +315,13 @@ class _TransaksiPageState extends State<TransaksiPage> {
         label: const Text('Bayar', style: TextStyle(fontWeight: FontWeight.w800)),
       ));
     }
+    if (t.aksi.contains('konfirmasi_bayar')) {
+      tambah(FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: EcoColors.green, shape: bentuk),
+        onPressed: () => _bukaDetail(t),
+        child: const Text('Cek Bukti Bayar'),
+      ));
+    }
     if (t.aksi.contains('selesai')) {
       tambah(FilledButton(
         style: FilledButton.styleFrom(backgroundColor: EcoColors.navy, shape: bentuk),
@@ -343,7 +351,7 @@ class _TransaksiPageState extends State<TransaksiPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           InkWell(
-            onTap: () => _bukaBarang(t),
+            onTap: () => _bukaDetail(t),
             borderRadius: BorderRadius.circular(12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -429,13 +437,17 @@ class _TransaksiPageState extends State<TransaksiPage> {
     final p = t.pembayaran;
     final lunas = p.lunas;
     final warna = lunas ? EcoColors.green : const Color(0xFFB7791F);
-    final teks = lunas
-        ? (p.metode == 'cod'
-            ? 'Bayar di tempat (COD) · ${t.barang.hargaLabel}'
-            : 'Lunas via ${p.metodeLabel} · ${t.barang.hargaLabel}')
-        : (t.peran == 'pemohon'
-            ? 'Selesaikan pembayaran ${t.barang.hargaLabel}'
-            : 'Menunggu pembayaran dari pembeli');
+    final teks = switch (p.tahap) {
+      'lunas' => p.metode == 'cod'
+          ? 'Bayar di tempat (COD) · ${t.barang.hargaLabel}'
+          : 'Lunas via ${p.metodeLabel} · ${t.barang.hargaLabel}',
+      'menunggu_konfirmasi' => t.peran == 'pemilik'
+          ? 'Bukti bayar masuk, cek & konfirmasi'
+          : 'Bukti terkirim, menunggu konfirmasi pemilik',
+      _ => t.peran == 'pemohon'
+          ? 'Selesaikan pembayaran ${t.barang.hargaLabel}'
+          : 'Menunggu pembayaran dari pembeli',
+    };
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

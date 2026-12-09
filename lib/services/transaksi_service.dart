@@ -45,14 +45,53 @@ class TransaksiService {
     return (res['message'] ?? 'Status transaksi diperbarui').toString();
   }
 
-  // pembayaran simulasi: metode = cod, transfer, atau ewallet
-  Future<String> bayar(int transaksiId, String metode) async {
-    final res = await request.post(
-      ApiConfig.url('/api/transaksi/$transaksiId/bayar/'),
-      {'metode': metode},
-    );
+  Future<Transaksi> fetchDetail(int transaksiId) async {
+    final res = await request.get(ApiConfig.url('/api/transaksi/$transaksiId/'));
     _cekError(res);
-    return (res['message'] ?? 'Pembayaran berhasil').toString();
+    return Transaksi.fromJson(res);
+  }
+
+  // pembayaran simulasi: metode = cod, transfer, atau ewallet. bukti wajib selain cod
+  Future<String> bayar(int transaksiId, String metode,
+      {XFile? bukti, String catatan = ''}) async {
+    final req = http.MultipartRequest(
+        'POST', Uri.parse(ApiConfig.url('/api/transaksi/$transaksiId/bayar/')));
+    if (!kIsWeb) {
+      final cookie = request.headers['cookie'];
+      if (cookie != null) req.headers['cookie'] = cookie;
+    }
+    req.fields['metode'] = metode;
+    req.fields['catatan'] = catatan;
+    if (bukti != null) {
+      req.files.add(http.MultipartFile.fromBytes(
+        'bukti',
+        await bukti.readAsBytes(),
+        filename: bukti.name,
+      ));
+    }
+    final body = await _kirim(req);
+    return (body['message'] ?? 'Pembayaran terkirim').toString();
+  }
+
+  // kirim multipart lalu baca json-nya, lempar pesan error yang enak dibaca
+  Future<Map<String, dynamic>> _kirim(http.MultipartRequest req) async {
+    final client = buatClient();
+    final http.Response res;
+    try {
+      res = await http.Response.fromStream(await client.send(req));
+    } finally {
+      client.close();
+    }
+    dynamic body;
+    try {
+      body = jsonDecode(res.body);
+    } catch (_) {
+      throw Exception('Server tidak merespons dengan benar (${res.statusCode})');
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300 && body is Map) {
+      return Map<String, dynamic>.from(body);
+    }
+    throw Exception(body is Map && body['detail'] != null ? body['detail'] : 'Permintaan gagal');
   }
 
   // ===== profil =====
