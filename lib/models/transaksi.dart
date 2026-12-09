@@ -10,6 +10,9 @@ class BarangTransaksi {
   final int harga;
   final String status;
   final String fotoUrl;
+  final String metodePengambilanLabel;
+  final String lokasiNama;
+  final String lokasiAlamat;
 
   BarangTransaksi({
     required this.id,
@@ -19,6 +22,9 @@ class BarangTransaksi {
     required this.harga,
     required this.status,
     required this.fotoUrl,
+    this.metodePengambilanLabel = '',
+    this.lokasiNama = '',
+    this.lokasiAlamat = '',
   });
 
   factory BarangTransaksi.fromJson(Map<String, dynamic> json) => BarangTransaksi(
@@ -29,6 +35,9 @@ class BarangTransaksi {
         harga: json['harga'] ?? 0,
         status: json['status'] ?? '',
         fotoUrl: json['foto_url'] ?? '',
+        metodePengambilanLabel: json['metode_pengambilan_label'] ?? '',
+        lokasiNama: json['lokasi'] is Map ? (json['lokasi']['nama_tempat'] ?? '') : '',
+        lokasiAlamat: json['lokasi'] is Map ? (json['lokasi']['alamat_lengkap'] ?? '') : '',
       );
 
   String get hargaLabel =>
@@ -65,34 +74,57 @@ class UserTransaksi {
 }
 
 // info pembayaran simulasi (khusus barang jual)
+// tahap: tidak_perlu, belum_bayar, menunggu_konfirmasi, lunas
 class PembayaranInfo {
   final bool perlu;
+  final String tahap;
   final bool lunas;
   final String metode;
   final String metodeLabel;
   final int total;
+  final String buktiUrl;
+  final String catatan;
   final DateTime? dibayarPada;
 
   PembayaranInfo({
     required this.perlu,
+    required this.tahap,
     required this.lunas,
     required this.metode,
     required this.metodeLabel,
     required this.total,
+    required this.buktiUrl,
+    required this.catatan,
     required this.dibayarPada,
   });
 
   factory PembayaranInfo.fromJson(Map<String, dynamic> json) => PembayaranInfo(
         perlu: json['perlu'] == true,
+        tahap: json['tahap'] ?? 'tidak_perlu',
         lunas: json['lunas'] == true,
         metode: json['metode'] ?? '',
         metodeLabel: json['metode_label'] ?? '',
         total: json['total'] ?? 0,
+        buktiUrl: json['bukti_url'] ?? '',
+        catatan: json['catatan'] ?? '',
         dibayarPada: DateTime.tryParse(json['dibayar_pada'] ?? '')?.toLocal(),
       );
 
   factory PembayaranInfo.kosong() => PembayaranInfo(
-      perlu: false, lunas: false, metode: '', metodeLabel: '', total: 0, dibayarPada: null);
+        perlu: false,
+        tahap: 'tidak_perlu',
+        lunas: false,
+        metode: '',
+        metodeLabel: '',
+        total: 0,
+        buktiUrl: '',
+        catatan: '',
+        dibayarPada: null,
+      );
+
+  String? get buktiLengkap => buktiUrl.isEmpty
+      ? null
+      : (buktiUrl.startsWith('http') ? buktiUrl : ApiConfig.url(buktiUrl));
 }
 
 class Transaksi {
@@ -106,6 +138,7 @@ class Transaksi {
   final UserTransaksi pemilik;
   final List<String> aksi; // tombol yang boleh muncul: terima, tolak, batalkan, bayar, selesai
   final PembayaranInfo pembayaran;
+  final DateTime createdAt;
   final DateTime updatedAt;
 
   Transaksi({
@@ -119,6 +152,7 @@ class Transaksi {
     required this.pemilik,
     required this.aksi,
     required this.pembayaran,
+    required this.createdAt,
     required this.updatedAt,
   });
 
@@ -135,6 +169,8 @@ class Transaksi {
         pembayaran: json['pembayaran'] is Map
             ? PembayaranInfo.fromJson(Map<String, dynamic>.from(json['pembayaran']))
             : PembayaranInfo.kosong(),
+        createdAt:
+            DateTime.tryParse(json['created_at'] ?? '')?.toLocal() ?? DateTime.now(),
         updatedAt:
             DateTime.tryParse(json['updated_at'] ?? '')?.toLocal() ?? DateTime.now(),
       );
