@@ -11,6 +11,56 @@ import 'package:ecoswap_mobile/services/lokasi_service.dart';
 
 const int maksFoto = 5;
 
+String _formatHargaRupiah(String value) {
+  final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.isEmpty) return '';
+
+  final hasil = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) hasil.write('.');
+    hasil.write(digits[i]);
+  }
+  return hasil.toString();
+}
+
+class RibuanInputFormatter extends TextInputFormatter {
+  const RibuanInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (!newValue.composing.isCollapsed) return newValue;
+
+    final digitsBeforeCursor = newValue.text
+        .substring(
+          0,
+          newValue.selection.extentOffset.clamp(0, newValue.text.length),
+        )
+        .replaceAll(RegExp(r'[^0-9]'), '')
+        .length;
+    final formatted = _formatHargaRupiah(newValue.text);
+
+    var cursorOffset = 0;
+    var digitCount = 0;
+    for (var i = 0; i < formatted.length; i++) {
+      if (formatted.codeUnitAt(i) >= 48 && formatted.codeUnitAt(i) <= 57) {
+        digitCount++;
+        if (digitCount == digitsBeforeCursor) {
+          cursorOffset = i + 1;
+          break;
+        }
+      }
+    }
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: cursorOffset),
+    );
+  }
+}
+
 // foto yang baru dipilih dari galeri/kamera, disimpan bytes-nya buat preview
 class _FotoBaru {
   final XFile file;
@@ -52,6 +102,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
   final Set<int> _hapusFotoIds = {}; // foto lama yang ditandai untuk dihapus
   final List<_FotoBaru> _fotoBaru = [];
   String? _errorFoto;
+  String? _errorLokasi;
   bool _menyimpan = false;
 
   @override
@@ -62,7 +113,9 @@ class _FormBarangPageState extends State<FormBarangPage> {
     if (b != null) {
       _judulController.text = b.judul;
       _deskripsiController.text = b.deskripsi;
-      _hargaController.text = b.harga > 0 ? b.harga.toString() : '';
+      _hargaController.text = _formatHargaRupiah(
+        b.harga > 0 ? b.harga.toString() : '',
+      );
       _kategori = b.kategori;
       _kondisi = b.kondisi;
       _tipe = b.tipe;
@@ -103,6 +156,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
     if (lokasi == null || !mounted) return;
     setState(() {
       _lokasiTerpilih = lokasi;
+      _errorLokasi = null;
     });
   }
 
@@ -197,17 +251,23 @@ class _FormBarangPageState extends State<FormBarangPage> {
       () => _errorFoto = fotoValid ? null : 'Unggah minimal 1 foto barang',
     );
 
+    if (!formValid || !fotoValid) {
+      _snack('Lengkapi semua data barang sebelum menyimpan', error: true);
+      return;
+    }
+
     if (!metodeValid) {
       _snack('Pilih setidaknya satu metode pengambilan barang', error: true);
       return;
     }
 
     if (!lokasiValid) {
+      setState(
+        () => _errorLokasi = 'Pilih lokasi temu di peta untuk metode COD',
+      );
       _snack('Pilih lokasi temu di peta untuk metode COD', error: true);
       return;
     }
-
-    if (!formValid || !fotoValid) return;
 
     setState(() => _menyimpan = true);
     try {
@@ -220,7 +280,9 @@ class _FormBarangPageState extends State<FormBarangPage> {
           'kategori': _kategori!,
           'kondisi': _kondisi!,
           'tipe': _tipe,
-          'harga': _tipe == 'jual' ? _hargaController.text.trim() : '0',
+          'harga': _tipe == 'jual'
+              ? _hargaController.text.replaceAll('.', '')
+              : '0',
           'metode_pengambilan': _metodeComputed,
           if (dataLokasi.isNotEmpty) 'nama_tempat': dataLokasi,
           if (dataLokasi.isNotEmpty) 'lokasi_nama': dataLokasi,
@@ -262,6 +324,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
   InputDecoration _dekorasi(String hint, {String? prefix}) => InputDecoration(
     hintText: hint,
     prefixText: prefix,
+    counterText: '',
     filled: true,
     fillColor: Colors.white,
     contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -296,7 +359,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
-          child: SizedBox(width: 80, height: 80, child: child),
+          child: SizedBox(width: 72, height: 72, child: child),
         ),
         if (onHapus != null)
           Positioned(
@@ -319,7 +382,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
     );
   }
 
-  Widget _bagianFoto() {
+  Widget _bagianFoto({bool showLabel = true}) {
     final fotoLamaTampil = _fotoLama
         .where((f) => !_hapusFotoIds.contains(f.id))
         .toList();
@@ -327,7 +390,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _label('Foto barang ($_jumlahFoto/$maksFoto)'),
+        if (showLabel) _label('Foto barang ($_jumlahFoto/$maksFoto)'),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -351,8 +414,8 @@ class _FormBarangPageState extends State<FormBarangPage> {
                 onTap: _pilihSumberFoto,
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  width: 80,
-                  height: 80,
+                  width: 72,
+                  height: 72,
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
@@ -366,12 +429,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
                   child: const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.add_a_photo_outlined, color: EcoColors.green),
-                      SizedBox(height: 4),
-                      Text(
-                        'Tambah',
-                        style: TextStyle(fontSize: 11, color: EcoColors.green),
-                      ),
+                      Icon(Icons.add, color: EcoColors.green, size: 22),
                     ],
                   ),
                 ),
@@ -390,7 +448,277 @@ class _FormBarangPageState extends State<FormBarangPage> {
     );
   }
 
+  List<Widget> _detailBarangFields({bool compact = false}) {
+    return [
+      _label('Judul barang'),
+      TextFormField(
+        controller: _judulController,
+        maxLength: 100,
+        decoration: _dekorasi('Contoh: Rak buku kayu 4 susun'),
+        validator: (v) =>
+            (v == null || v.trim().isEmpty) ? 'Judul wajib diisi' : null,
+      ),
+
+      _label('Deskripsi'),
+      TextFormField(
+        controller: _deskripsiController,
+        maxLines: compact ? 3 : 4,
+        maxLength: 500,
+        decoration: _dekorasi(
+          'Ceritakan kondisi, ukuran, dan detail penting lainnya',
+        ),
+        validator: (v) =>
+            (v == null || v.trim().isEmpty) ? 'Deskripsi wajib diisi' : null,
+      ),
+
+      if (compact)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [_label('Kategori'), _dropdownKategori()],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [_label('Kondisi'), _dropdownKondisi()],
+              ),
+            ),
+          ],
+        )
+      else ...[
+        _label('Kategori'),
+        _dropdownKategori(),
+        _label('Kondisi'),
+        _dropdownKondisi(),
+      ],
+
+      _label('Tipe transaksi'),
+      Row(
+        children: [
+          _pilihanTipe('donasi', 'Donasi'),
+          const SizedBox(width: 10),
+          _pilihanTipe('jual', 'Jual'),
+        ],
+      ),
+
+      if (_tipe == 'jual') ...[
+        _label('Harga'),
+        TextFormField(
+          controller: _hargaController,
+          keyboardType: TextInputType.number,
+          inputFormatters: const [RibuanInputFormatter()],
+          decoration: _dekorasi('Contoh: 60.000', prefix: 'Rp '),
+          validator: (v) {
+            final angka = int.tryParse((v ?? '').replaceAll('.', '')) ?? 0;
+            return angka <= 0
+                ? 'Harga wajib diisi untuk barang yang dijual'
+                : null;
+          },
+        ),
+      ],
+    ];
+  }
+
+  Widget _pilihanTipe(String tipe, String label) {
+    final selected = _tipe == tipe;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _tipe = tipe),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          decoration: BoxDecoration(
+            color: selected ? EcoColors.navy : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? EcoColors.navy : EcoColors.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.white : EcoColors.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dropdownKategori() => DropdownButtonFormField<String>(
+    isExpanded: true,
+    initialValue: _kategori,
+    decoration: _dekorasi('Pilih kategori'),
+    items: [
+      for (final k in pilihanKategori)
+        DropdownMenuItem(value: k.key, child: Text(k.value)),
+    ],
+    onChanged: (v) => setState(() => _kategori = v),
+    validator: (v) => v == null ? 'Pilih kategori barang' : null,
+  );
+
+  Widget _dropdownKondisi() => DropdownButtonFormField<String>(
+    isExpanded: true,
+    initialValue: _kondisi,
+    decoration: _dekorasi('Pilih kondisi'),
+    items: [
+      for (final k in pilihanKondisi)
+        DropdownMenuItem(value: k.key, child: Text(k.value)),
+    ],
+    onChanged: (v) => setState(() => _kondisi = v),
+    validator: (v) => v == null ? 'Pilih kondisi barang' : null,
+  );
+
+  void _pilihMetodeTambah(String metode) {
+    setState(() {
+      _codSelected = metode == 'cod';
+      _kurirSelected = metode == 'kurir';
+      _errorLokasi = null;
+      if (_kurirSelected) _lokasiTerpilih = null;
+    });
+  }
+
+  Widget _buildMetodeTambah() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('Metode pengambilan'),
+        Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: EcoColors.border),
+          ),
+          child: Row(
+            children: [
+              _pilihanMetode('cod', 'Ketemuan (COD)'),
+              _pilihanMetode('kurir', 'Kirim Kurir'),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_codSelected)
+          InkWell(
+            onTap: _pilihLokasi,
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(
+                  color: _errorLokasi != null ? Colors.red : EcoColors.border,
+                ),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_outlined,
+                    color: EcoColors.green,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _lokasiTerpilih?.nama ?? 'Pilih lokasi ketemuan',
+                          style: const TextStyle(
+                            color: EcoColors.navy,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _lokasiTerpilih?.alamat ??
+                              'Pilih titik lokasi di peta',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: EcoColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, color: EcoColors.muted),
+                ],
+              ),
+            ),
+          )
+        else
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: EcoColors.border),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.local_shipping_outlined, color: EcoColors.green),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Barang akan dikirim melalui kurir.',
+                    style: TextStyle(color: EcoColors.navy),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (_errorLokasi != null && _codSelected)
+          Padding(
+            padding: const EdgeInsets.only(top: 6, left: 4),
+            child: Text(
+              _errorLokasi!,
+              style: const TextStyle(fontSize: 12, color: Colors.red),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _pilihanMetode(String metode, String label) {
+    final selected = metode == 'cod' ? _codSelected : _kurirSelected;
+    return Expanded(
+      child: InkWell(
+        onTap: () => _pilihMetodeTambah(metode),
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+          decoration: BoxDecoration(
+            color: selected ? EcoColors.navy : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.white : EcoColors.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildMetodeDanLokasi() {
+    if (!widget.isEdit) return _buildMetodeTambah();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -554,93 +882,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
           children: [
             _bagianFoto(),
-
-            _label('Judul barang'),
-            TextFormField(
-              controller: _judulController,
-              maxLength: 100,
-              decoration: _dekorasi('Contoh: Rak buku kayu 4 susun'),
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Judul wajib diisi' : null,
-            ),
-
-            _label('Deskripsi'),
-            TextFormField(
-              controller: _deskripsiController,
-              maxLines: 4,
-              maxLength: 500,
-              decoration: _dekorasi(
-                'Ceritakan kondisi, ukuran, dan detail penting lainnya',
-              ),
-              validator: (v) => (v == null || v.trim().isEmpty)
-                  ? 'Deskripsi wajib diisi'
-                  : null,
-            ),
-
-            _label('Kategori'),
-            DropdownButtonFormField<String>(
-              initialValue: _kategori,
-              decoration: _dekorasi('Pilih kategori'),
-              items: [
-                for (final k in pilihanKategori)
-                  DropdownMenuItem(value: k.key, child: Text(k.value)),
-              ],
-              onChanged: (v) => setState(() => _kategori = v),
-              validator: (v) => v == null ? 'Pilih kategori barang' : null,
-            ),
-
-            _label('Kondisi'),
-            DropdownButtonFormField<String>(
-              initialValue: _kondisi,
-              decoration: _dekorasi('Pilih kondisi'),
-              items: [
-                for (final k in pilihanKondisi)
-                  DropdownMenuItem(value: k.key, child: Text(k.value)),
-              ],
-              onChanged: (v) => setState(() => _kondisi = v),
-              validator: (v) => v == null ? 'Pilih kondisi barang' : null,
-            ),
-
-            _label('Tipe transaksi'),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(
-                  value: 'donasi',
-                  label: Text('Donasi'),
-                  icon: Icon(Icons.volunteer_activism_outlined),
-                ),
-                ButtonSegment(
-                  value: 'jual',
-                  label: Text('Jual'),
-                  icon: Icon(Icons.sell_outlined),
-                ),
-              ],
-              selected: {_tipe},
-              onSelectionChanged: (s) => setState(() => _tipe = s.first),
-              style: SegmentedButton.styleFrom(
-                selectedBackgroundColor: EcoColors.navy,
-                selectedForegroundColor: Colors.white,
-                backgroundColor: Colors.white,
-              ),
-            ),
-
-            if (_tipe == 'jual') ...[
-              _label('Harga'),
-              TextFormField(
-                controller: _hargaController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: _dekorasi('Contoh: 25000', prefix: 'Rp '),
-                validator: (v) {
-                  final angka = int.tryParse(v ?? '') ?? 0;
-                  return angka <= 0
-                      ? 'Harga wajib diisi untuk barang yang dijual'
-                      : null;
-                },
-              ),
-            ],
-
-            // Bagian Metode Pengambilan (Checkbox COD / Kurir) dan Lokasi Temu / Map Peta
+            ..._detailBarangFields(compact: !widget.isEdit),
             _buildMetodeDanLokasi(),
           ],
         ),
@@ -664,9 +906,12 @@ class _FormBarangPageState extends State<FormBarangPage> {
                     foregroundColor: EcoColors.navy,
                   ),
                   onPressed: () => Navigator.pop(context),
-                  child: const Text(
+                  child: Text(
                     'Batal',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
