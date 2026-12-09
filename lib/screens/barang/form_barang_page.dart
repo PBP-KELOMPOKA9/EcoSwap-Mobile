@@ -1,37 +1,15 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/config/eco_colors.dart';
 import 'package:ecoswap_mobile/models/barang.dart';
+import 'package:ecoswap_mobile/screens/barang/lokasi_picker_page.dart';
 import 'package:ecoswap_mobile/services/barang_service.dart';
+import 'package:ecoswap_mobile/services/lokasi_service.dart';
 
 const int maksFoto = 5;
-
-class _AreaKampus {
-  final String nama;
-  final String detail;
-  final double lat;
-  final double lng;
-  const _AreaKampus(this.nama, this.detail, this.lat, this.lng);
-}
-
-const List<_AreaKampus> _listAreaKampus = [
-  _AreaKampus('Kutek (Kukusan Teknik)', 'Jl. Teknik Baru, Kukusan, Beji, Depok', -6.3688, 106.8242),
-  _AreaKampus('Fasilkom UI', 'Fakultas Ilmu Komputer, Universitas Indonesia', -6.3645, 106.8286),
-  _AreaKampus('Margonda (Margo City / Detos)', 'Jl. Margonda Raya, Beji, Depok', -6.3712, 106.8324),
-  _AreaKampus('Stasiun UI', 'Stasiun Universitas Indonesia, Pondok Cina', -6.3606, 106.8317),
-  _AreaKampus('Stasiun Pondok Cina (Pocin)', 'Pondok Cina, Beji, Depok', -6.3689, 106.8322),
-  _AreaKampus('Kukel (Kukusan Kelurahan)', 'Kukusan, Beji, Depok', -6.3601, 106.8211),
-  _AreaKampus('Perpustakaan Pusat UI', 'Universitas Indonesia, Depok', -6.3653, 106.8298),
-  _AreaKampus('Vokasi UI', 'Program Pendidikan Vokasi UI, Depok', -6.3725, 106.8272),
-  _AreaKampus('Balairung UI', 'Universitas Indonesia, Depok', -6.3629, 106.8281),
-];
 
 // foto yang baru dipilih dari galeri/kamera, disimpan bytes-nya buat preview
 class _FotoBaru {
@@ -56,7 +34,6 @@ class _FormBarangPageState extends State<FormBarangPage> {
   final _judulController = TextEditingController();
   final _deskripsiController = TextEditingController();
   final _hargaController = TextEditingController();
-  final _lokasiSearchController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
   late BarangService _service;
 
@@ -68,16 +45,8 @@ class _FormBarangPageState extends State<FormBarangPage> {
   bool _codSelected = true;
   bool _kurirSelected = false;
 
-  // koordinat peta & zoom
-  double _currentLat = -6.3650;
-  double _currentLng = 106.8286;
-  int _zoomLevel = 15;
-  Offset _panOffset = Offset.zero;
-  Timer? _geocodeTimer;
-
-  // pencarian saran lokasi
-  List<_AreaKampus> _filteredSuggestions = [];
-  bool _showSuggestions = false;
+  // Lokasi terpilih untuk pertemuan langsung.
+  LokasiPilihan? _lokasiTerpilih;
 
   List<FotoBarang> _fotoLama = []; // foto yang sudah ada di server (mode edit)
   final Set<int> _hapusFotoIds = {}; // foto lama yang ditandai untuk dihapus
@@ -103,9 +72,14 @@ class _FormBarangPageState extends State<FormBarangPage> {
       _kurirSelected = m == 'kurir' || m == 'keduanya';
 
       if (b.lokasi != null) {
-        _lokasiSearchController.text = b.lokasi!.namaTempat;
-        _currentLat = b.lokasi!.latitude;
-        _currentLng = b.lokasi!.longitude;
+        _lokasiTerpilih = LokasiPilihan(
+          nama: b.lokasi!.namaTempat,
+          alamat: b.lokasi!.alamatLengkap.isNotEmpty
+              ? b.lokasi!.alamatLengkap
+              : b.lokasi!.namaTempat,
+          latitude: b.lokasi!.latitude,
+          longitude: b.lokasi!.longitude,
+        );
       }
       _fotoLama = List.of(b.foto);
     }
@@ -113,44 +87,28 @@ class _FormBarangPageState extends State<FormBarangPage> {
 
   @override
   void dispose() {
-    _geocodeTimer?.cancel();
     _judulController.dispose();
     _deskripsiController.dispose();
     _hargaController.dispose();
-    _lokasiSearchController.dispose();
     super.dispose();
   }
 
-  void _triggerReverseGeocode() {
-    _geocodeTimer?.cancel();
-    _geocodeTimer = Timer(const Duration(milliseconds: 500), () async {
-      try {
-        final uri = Uri.parse(
-          'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_currentLat&lon=$_currentLng',
-        );
-        final response = await http.get(uri, headers: {
-          'User-Agent': 'EcoSwapMobile/1.0',
-        });
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body);
-          if (data != null && data['display_name'] != null) {
-            final String full = data['display_name'].toString();
-            final parts = full.split(',');
-            final name = parts.take(2).join(',').trim();
-            if (mounted && name.isNotEmpty) {
-              setState(() {
-                _lokasiSearchController.text = name;
-              });
-            }
-          }
-        }
-      } catch (_) {}
+  Future<void> _pilihLokasi() async {
+    final lokasi = await Navigator.push<LokasiPilihan>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => LokasiPickerPage(lokasiAwal: _lokasiTerpilih),
+      ),
+    );
+    if (lokasi == null || !mounted) return;
+    setState(() {
+      _lokasiTerpilih = lokasi;
     });
   }
 
   int get _jumlahFoto =>
       _fotoLama.where((f) => !_hapusFotoIds.contains(f.id)).length +
-          _fotoBaru.length;
+      _fotoBaru.length;
 
   String get _metodeComputed {
     if (_codSelected && _kurirSelected) return 'keduanya';
@@ -173,12 +131,18 @@ class _FormBarangPageState extends State<FormBarangPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined, color: EcoColors.green),
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: EcoColors.green,
+              ),
               title: const Text('Pilih dari galeri'),
               onTap: () => Navigator.pop(context, ImageSource.gallery),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_camera_outlined, color: EcoColors.green),
+              leading: const Icon(
+                Icons.photo_camera_outlined,
+                color: EcoColors.green,
+              ),
               title: const Text('Ambil dengan kamera'),
               onTap: () => Navigator.pop(context, ImageSource.camera),
             ),
@@ -227,11 +191,19 @@ class _FormBarangPageState extends State<FormBarangPage> {
     final formValid = _formKey.currentState!.validate();
     final fotoValid = _jumlahFoto > 0;
     final metodeValid = _codSelected || _kurirSelected;
+    final lokasiValid = !_codSelected || _lokasiTerpilih != null;
 
-    setState(() => _errorFoto = fotoValid ? null : 'Unggah minimal 1 foto barang');
+    setState(
+      () => _errorFoto = fotoValid ? null : 'Unggah minimal 1 foto barang',
+    );
 
     if (!metodeValid) {
       _snack('Pilih setidaknya satu metode pengambilan barang', error: true);
+      return;
+    }
+
+    if (!lokasiValid) {
+      _snack('Pilih lokasi temu di peta untuk metode COD', error: true);
       return;
     }
 
@@ -239,7 +211,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
 
     setState(() => _menyimpan = true);
     try {
-      final dataLokasi = _lokasiSearchController.text.trim();
+      final dataLokasi = _lokasiTerpilih?.nama ?? '';
       final hasil = await _service.simpanBarang(
         id: widget.barang?.id,
         data: {
@@ -252,16 +224,22 @@ class _FormBarangPageState extends State<FormBarangPage> {
           'metode_pengambilan': _metodeComputed,
           if (dataLokasi.isNotEmpty) 'nama_tempat': dataLokasi,
           if (dataLokasi.isNotEmpty) 'lokasi_nama': dataLokasi,
-          'latitude': _currentLat.toString(),
-          'longitude': _currentLng.toString(),
+          if (_lokasiTerpilih != null)
+            'alamat_lengkap': _lokasiTerpilih!.alamat,
+          if (_lokasiTerpilih != null)
+            'latitude': _lokasiTerpilih!.latitude.toString(),
+          if (_lokasiTerpilih != null)
+            'longitude': _lokasiTerpilih!.longitude.toString(),
         },
         fotoBaru: _fotoBaru.map((f) => f.file).toList(),
         hapusFotoIds: _hapusFotoIds.toList(),
       );
       if (!mounted) return;
-      _snack(widget.isEdit
-          ? 'Perubahan "${hasil.judul}" disimpan'
-          : '"${hasil.judul}" berhasil dipasang!');
+      _snack(
+        widget.isEdit
+            ? 'Perubahan "${hasil.judul}" disimpan'
+            : '"${hasil.judul}" berhasil dipasang!',
+      );
       Navigator.pop(context, true);
     } catch (e) {
       _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
@@ -273,10 +251,12 @@ class _FormBarangPageState extends State<FormBarangPage> {
   void _snack(String pesan, {bool error = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(pesan),
-        backgroundColor: error ? Colors.red : null,
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(pesan),
+          backgroundColor: error ? Colors.red : null,
+        ),
+      );
   }
 
   InputDecoration _dekorasi(String hint, {String? prefix}) => InputDecoration(
@@ -301,9 +281,14 @@ class _FormBarangPageState extends State<FormBarangPage> {
 
   Widget _label(String teks) => Padding(
     padding: const EdgeInsets.only(bottom: 6, top: 14),
-    child: Text(teks,
-        style: const TextStyle(
-            fontSize: 12, fontWeight: FontWeight.w600, color: EcoColors.navy)),
+    child: Text(
+      teks,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: EcoColors.navy,
+      ),
+    ),
   );
 
   Widget _kotakFoto({required Widget child, VoidCallback? onHapus}) {
@@ -335,8 +320,9 @@ class _FormBarangPageState extends State<FormBarangPage> {
   }
 
   Widget _bagianFoto() {
-    final fotoLamaTampil =
-    _fotoLama.where((f) => !_hapusFotoIds.contains(f.id)).toList();
+    final fotoLamaTampil = _fotoLama
+        .where((f) => !_hapusFotoIds.contains(f.id))
+        .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -371,7 +357,9 @@ class _FormBarangPageState extends State<FormBarangPage> {
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: _errorFoto != null ? Colors.red : const Color(0xFFB9C79A),
+                      color: _errorFoto != null
+                          ? Colors.red
+                          : const Color(0xFFB9C79A),
                       width: 1.5,
                     ),
                   ),
@@ -380,8 +368,10 @@ class _FormBarangPageState extends State<FormBarangPage> {
                     children: [
                       Icon(Icons.add_a_photo_outlined, color: EcoColors.green),
                       SizedBox(height: 4),
-                      Text('Tambah',
-                          style: TextStyle(fontSize: 11, color: EcoColors.green)),
+                      Text(
+                        'Tambah',
+                        style: TextStyle(fontSize: 11, color: EcoColors.green),
+                      ),
                     ],
                   ),
                 ),
@@ -391,197 +381,11 @@ class _FormBarangPageState extends State<FormBarangPage> {
         if (_errorFoto != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(_errorFoto!,
-                style: const TextStyle(fontSize: 12, color: Colors.red)),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildMapWidget() {
-    final n = math.pow(2, _zoomLevel);
-    final tileX = ((_currentLng + 180.0) / 360.0 * n).floor();
-    final latRad = _currentLat * math.pi / 180.0;
-    final tileY = ((1.0 - math.log(math.tan(latRad) + (1.0 / math.cos(latRad))) / math.pi) / 2.0 * n).floor();
-
-    final locationText = _lokasiSearchController.text.trim().isNotEmpty
-        ? _lokasiSearchController.text.trim()
-        : 'Geser pin di peta atau cari tempat di atas';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          height: 220,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.grey.shade300),
-            color: const Color(0xFFE5E7EB),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: Stack(
-              children: [
-                // Peta yang bisa diklik atau diseret
-                GestureDetector(
-                  onPanUpdate: (details) {
-                    setState(() {
-                      _panOffset += details.delta;
-                      _currentLat -= details.delta.dy * 0.00005;
-                      _currentLng -= details.delta.dx * 0.00005;
-                    });
-                    _triggerReverseGeocode();
-                  },
-                  child: Stack(
-                    children: [
-                      for (int dx = -1; dx <= 1; dx++)
-                        for (int dy = -1; dy <= 1; dy++)
-                          Positioned(
-                            left: (dx * 256.0) + _panOffset.dx + 120,
-                            top: (dy * 256.0) + _panOffset.dy + 50,
-                            width: 256,
-                            height: 256,
-                            child: Image.network(
-                              'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/$_zoomLevel/${tileY + dy}/${tileX + dx}',
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => Container(
-                                color: const Color(0xFFE7F0DC),
-                                child: const Center(
-                                  child: Icon(Icons.map_outlined, color: EcoColors.green),
-                                ),
-                              ),
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
-
-                // Tombol Zoom + dan -
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.15),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        InkWell(
-                          onTap: () {
-                            if (_zoomLevel < 18) {
-                              setState(() => _zoomLevel++);
-                            }
-                          },
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            child: Icon(Icons.add, size: 20, color: Colors.black87),
-                          ),
-                        ),
-                        Divider(height: 1, color: Colors.grey.shade300),
-                        InkWell(
-                          onTap: () {
-                            if (_zoomLevel > 11) {
-                              setState(() => _zoomLevel--);
-                            }
-                          },
-                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
-                          child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            child: Icon(Icons.remove, size: 20, color: Colors.black87),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                // Pin Lokasi Biru di Tengah Peta yang Bisa Diseret (Draggable Pin)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: GestureDetector(
-                      onPanUpdate: (details) {
-                        setState(() {
-                          _panOffset += details.delta;
-                          _currentLat -= details.delta.dy * 0.00005;
-                          _currentLng -= details.delta.dx * 0.00005;
-                        });
-                        _triggerReverseGeocode();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2)),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.location_on,
-                          size: 40,
-                          color: Color(0xFF1976D2),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // Atribusi Peta (Leaflet | Tiles © Esri)
-                Positioned(
-                  bottom: 8,
-                  right: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.9),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('🇺🇦 ', style: TextStyle(fontSize: 10)),
-                        Text(
-                          'Leaflet | Tiles © Esri',
-                          style: TextStyle(fontSize: 10, color: Colors.black54),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            child: Text(
+              _errorFoto!,
+              style: const TextStyle(fontSize: 12, color: Colors.red),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            const Icon(Icons.location_on_outlined, color: EcoColors.green, size: 18),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                locationText,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: EcoColors.green,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -650,7 +454,6 @@ class _FormBarangPageState extends State<FormBarangPage> {
               ),
             ),
             const SizedBox(width: 16),
-
             InkWell(
               onTap: () {
                 setState(() {
@@ -701,91 +504,32 @@ class _FormBarangPageState extends State<FormBarangPage> {
             ),
           ),
           const SizedBox(height: 8),
-
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: _lokasiSearchController,
-                onChanged: (val) {
-                  setState(() {
-                    if (val.trim().isEmpty) {
-                      _filteredSuggestions = [];
-                      _showSuggestions = false;
-                    } else {
-                      _filteredSuggestions = _listAreaKampus
-                          .where((a) =>
-                      a.nama.toLowerCase().contains(val.toLowerCase()) ||
-                          a.detail.toLowerCase().contains(val.toLowerCase()))
-                          .toList();
-                      _showSuggestions = _filteredSuggestions.isNotEmpty;
-                    }
-                  });
-                },
-                decoration: InputDecoration(
-                  hintText:
-                  'Cari area kampus, stasiun, atau kos (cth: Kutek, Margonda, Fasilkom UI)...',
-                  hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
-                  prefixIcon: const Icon(Icons.search, color: Color(0xFF1976D2)),
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide:
-                    const BorderSide(color: EcoColors.green, width: 1.5),
-                  ),
-                ),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _pilihLokasi,
+              icon: const Icon(Icons.map_outlined),
+              label: Text(
+                _lokasiTerpilih == null
+                    ? 'Cari alamat atau pilih titik di peta'
+                    : 'Ubah lokasi temu',
               ),
-
-              if (_showSuggestions)
-                Container(
-                  margin: const EdgeInsets.only(top: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    children: _filteredSuggestions.map((area) {
-                      return ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.location_on,
-                            color: EcoColors.green, size: 20),
-                        title: Text(area.nama,
-                            style: const TextStyle(
-                                fontSize: 13, fontWeight: FontWeight.w600)),
-                        subtitle: Text(area.detail,
-                            style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                        onTap: () {
-                          setState(() {
-                            _lokasiSearchController.text = area.nama;
-                            _currentLat = area.lat;
-                            _currentLng = area.lng;
-                            _panOffset = Offset.zero;
-                            _showSuggestions = false;
-                          });
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ),
-            ],
+              style: OutlinedButton.styleFrom(
+                foregroundColor: EcoColors.green,
+                side: const BorderSide(color: EcoColors.green),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+            ),
           ),
-
-          const SizedBox(height: 12),
-          _buildMapWidget(),
+          if (_lokasiTerpilih != null) ...[
+            const SizedBox(height: 10),
+            LokasiPetaPreview(lokasi: _lokasiTerpilih!, height: 170),
+            const SizedBox(height: 8),
+            Text(
+              '${_lokasiTerpilih!.nama}\n${_lokasiTerpilih!.alamat}',
+              style: const TextStyle(fontSize: 12, color: EcoColors.muted),
+            ),
+          ],
         ],
       ],
     );
@@ -799,8 +543,10 @@ class _FormBarangPageState extends State<FormBarangPage> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         foregroundColor: EcoColors.navy,
-        title: Text(widget.isEdit ? 'Edit Barang' : 'Tambah Barang',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        title: Text(
+          widget.isEdit ? 'Edit Barang' : 'Tambah Barang',
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ),
       ),
       body: Form(
         key: _formKey,
@@ -815,7 +561,7 @@ class _FormBarangPageState extends State<FormBarangPage> {
               maxLength: 100,
               decoration: _dekorasi('Contoh: Rak buku kayu 4 susun'),
               validator: (v) =>
-              (v == null || v.trim().isEmpty) ? 'Judul wajib diisi' : null,
+                  (v == null || v.trim().isEmpty) ? 'Judul wajib diisi' : null,
             ),
 
             _label('Deskripsi'),
@@ -823,9 +569,12 @@ class _FormBarangPageState extends State<FormBarangPage> {
               controller: _deskripsiController,
               maxLines: 4,
               maxLength: 500,
-              decoration: _dekorasi('Ceritakan kondisi, ukuran, dan detail penting lainnya'),
-              validator: (v) =>
-              (v == null || v.trim().isEmpty) ? 'Deskripsi wajib diisi' : null,
+              decoration: _dekorasi(
+                'Ceritakan kondisi, ukuran, dan detail penting lainnya',
+              ),
+              validator: (v) => (v == null || v.trim().isEmpty)
+                  ? 'Deskripsi wajib diisi'
+                  : null,
             ),
 
             _label('Kategori'),
@@ -856,13 +605,15 @@ class _FormBarangPageState extends State<FormBarangPage> {
             SegmentedButton<String>(
               segments: const [
                 ButtonSegment(
-                    value: 'donasi',
-                    label: Text('Donasi'),
-                    icon: Icon(Icons.volunteer_activism_outlined)),
+                  value: 'donasi',
+                  label: Text('Donasi'),
+                  icon: Icon(Icons.volunteer_activism_outlined),
+                ),
                 ButtonSegment(
-                    value: 'jual',
-                    label: Text('Jual'),
-                    icon: Icon(Icons.sell_outlined)),
+                  value: 'jual',
+                  label: Text('Jual'),
+                  icon: Icon(Icons.sell_outlined),
+                ),
               ],
               selected: {_tipe},
               onSelectionChanged: (s) => setState(() => _tipe = s.first),
@@ -882,7 +633,9 @@ class _FormBarangPageState extends State<FormBarangPage> {
                 decoration: _dekorasi('Contoh: 25000', prefix: 'Rp '),
                 validator: (v) {
                   final angka = int.tryParse(v ?? '') ?? 0;
-                  return angka <= 0 ? 'Harga wajib diisi untuk barang yang dijual' : null;
+                  return angka <= 0
+                      ? 'Harga wajib diisi untuk barang yang dijual'
+                      : null;
                 },
               ),
             ],
@@ -930,16 +683,20 @@ class _FormBarangPageState extends State<FormBarangPage> {
                   onPressed: _menyimpan ? null : _simpan,
                   child: _menyimpan
                       ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2.5, color: Colors.white),
-                  )
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
                       : Text(
-                    widget.isEdit ? 'Simpan Perubahan' : 'Simpan Barang',
-                    style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
+                          widget.isEdit ? 'Simpan Perubahan' : 'Simpan Barang',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
             ],

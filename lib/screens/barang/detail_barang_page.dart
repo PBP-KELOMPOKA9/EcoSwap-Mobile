@@ -6,6 +6,8 @@ import 'package:ecoswap_mobile/models/barang.dart';
 import 'package:ecoswap_mobile/services/barang_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
 import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
+import 'package:ecoswap_mobile/screens/barang/lokasi_picker_page.dart';
+import 'package:ecoswap_mobile/services/lokasi_service.dart';
 
 // halaman detail barang. tampilan bawahnya beda untuk pemilik dan pencari
 class DetailBarangPage extends StatefulWidget {
@@ -20,7 +22,8 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
   late BarangService _service;
   late Future<Barang> _future;
   int _fotoAktif = 0;
-  bool _adaPerubahan = false; // dikirim balik ke katalog biar katalog ikut refresh
+  bool _adaPerubahan =
+      false; // dikirim balik ke katalog biar katalog ikut refresh
 
   @override
   void initState() {
@@ -36,10 +39,12 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
   void _snack(String pesan, {bool error = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(pesan),
-        backgroundColor: error ? Colors.red : null,
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(pesan),
+          backgroundColor: error ? Colors.red : null,
+        ),
+      );
   }
 
   Future<void> _toggleWishlist(Barang barang) async {
@@ -62,7 +67,8 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
       builder: (context) => AlertDialog(
         title: const Text('Hapus barang?'),
         content: Text(
-            '"${barang.judul}" akan dihapus permanen beserta fotonya. Tindakan ini tidak bisa dibatalkan.'),
+          '"${barang.judul}" akan dihapus permanen beserta fotonya. Tindakan ini tidak bisa dibatalkan.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -82,7 +88,10 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
       await _service.hapusBarang(barang.id);
       if (!mounted) return;
       _snack('"${barang.judul}" sudah dihapus');
-      Navigator.pop(context, true); // balik ke halaman sebelumnya + minta refresh
+      Navigator.pop(
+        context,
+        true,
+      ); // balik ke halaman sebelumnya + minta refresh
     } catch (e) {
       _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
     }
@@ -91,12 +100,16 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
   // ===== tombol yang nyambung ke modul lain =====
   void _ajukanMinat(Barang barang) {
     // TODO integrasi modul 2 (nayput): panggil endpoint ajukan transaksi dengan barang.id
-    _snack('Ajukan minat untuk "${barang.judul}" akan tersambung ke modul transaksi');
+    _snack(
+      'Ajukan minat untuk "${barang.judul}" akan tersambung ke modul transaksi',
+    );
   }
 
   void _chatPemilik(Barang barang) {
     // TODO integrasi modul 5 (juan): buka ruang chat dengan barang.id dan barang.pemilikId
-    _snack('Chat dengan ${barang.pemilikUsername} akan tersambung ke modul chat');
+    _snack(
+      'Chat dengan ${barang.pemilikUsername} akan tersambung ke modul chat',
+    );
   }
 
   Future<void> _editBarang(Barang barang) async {
@@ -140,9 +153,13 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
               right: 12,
               child: _tombolBulat(
                 barang.diWishlist ? Icons.favorite : Icons.favorite_border,
-                barang.diWishlist ? 'Hapus dari wishlist' : 'Simpan ke wishlist',
+                barang.diWishlist
+                    ? 'Hapus dari wishlist'
+                    : 'Simpan ke wishlist',
                 () => _toggleWishlist(barang),
-                warna: barang.diWishlist ? const Color(0xFFE05252) : EcoColors.navy,
+                warna: barang.diWishlist
+                    ? const Color(0xFFE05252)
+                    : EcoColors.navy,
               ),
             ),
           if (barang.foto.length > 1)
@@ -150,7 +167,10 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
               bottom: 12,
               right: 12,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: EcoColors.navy.withOpacity(0.75),
                   borderRadius: BorderRadius.circular(999),
@@ -166,8 +186,12 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
     );
   }
 
-  Widget _tombolBulat(IconData icon, String tooltip, VoidCallback onTap,
-      {Color warna = EcoColors.navy}) {
+  Widget _tombolBulat(
+    IconData icon,
+    String tooltip,
+    VoidCallback onTap, {
+    Color warna = EcoColors.navy,
+  }) {
     return Material(
       color: Colors.white,
       shape: const CircleBorder(),
@@ -192,11 +216,19 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontSize: 11, color: EcoColors.muted)),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 11, color: EcoColors.muted),
+            ),
             const SizedBox(height: 2),
-            Text(isi,
-                style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w600, color: EcoColors.navy)),
+            Text(
+              isi,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: EcoColors.navy,
+              ),
+            ),
           ],
         ),
       ),
@@ -204,15 +236,24 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
   }
 
   Widget _judulBagian(String teks) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(teks,
-            style: const TextStyle(
-                fontSize: 15, fontWeight: FontWeight.w800, color: EcoColors.navy)),
-      );
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      teks,
+      style: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+        color: EcoColors.navy,
+      ),
+    ),
+  );
 
   Widget _isi(Barang barang) {
-    final warnaStatus = barang.isTersedia ? EcoColors.soft : const Color(0xFFFFF3D6);
-    final teksStatus = barang.isTersedia ? EcoColors.softText : const Color(0xFF8A5A00);
+    final warnaStatus = barang.isTersedia
+        ? EcoColors.soft
+        : const Color(0xFFFFF3D6);
+    final teksStatus = barang.isTersedia
+        ? EcoColors.softText
+        : const Color(0xFF8A5A00);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
@@ -224,25 +265,43 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
               TipeBadge(tipe: barang.tipe, label: barang.tipeLabel),
               const SizedBox(width: 6),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
                 decoration: BoxDecoration(
                   color: warnaStatus,
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text(barang.statusLabel,
-                    style: TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w600, color: teksStatus)),
+                child: Text(
+                  barang.statusLabel,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: teksStatus,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(barang.judul,
-              style: const TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.w900, color: EcoColors.navy)),
+          Text(
+            barang.judul,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: EcoColors.navy,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(barang.hargaLabel,
-              style: const TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.w900, color: EcoColors.green)),
+          Text(
+            barang.hargaLabel,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: EcoColors.green,
+            ),
+          ),
           const SizedBox(height: 14),
           Row(
             children: [
@@ -253,9 +312,14 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
           ),
           const SizedBox(height: 18),
           _judulBagian('Deskripsi'),
-          Text(barang.deskripsi,
-              style: const TextStyle(
-                  fontSize: 13, height: 1.55, color: Color(0xFF3E4757))),
+          Text(
+            barang.deskripsi,
+            style: const TextStyle(
+              fontSize: 13,
+              height: 1.55,
+              color: Color(0xFF3E4757),
+            ),
+          ),
           const SizedBox(height: 18),
           _judulBagian('Metode pengambilan'),
           Container(
@@ -280,18 +344,24 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(barang.metodePengambilanLabel,
-                          style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: EcoColors.navy)),
+                      Text(
+                        barang.metodePengambilanLabel,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: EcoColors.navy,
+                        ),
+                      ),
                       if (barang.lokasi != null) ...[
                         const SizedBox(height: 2),
                         Text(
                           barang.lokasi!.alamatLengkap.isNotEmpty
                               ? '${barang.lokasi!.namaTempat} (${barang.lokasi!.alamatLengkap})'
                               : barang.lokasi!.namaTempat,
-                          style: const TextStyle(fontSize: 12, color: EcoColors.muted),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: EcoColors.muted,
+                          ),
                         ),
                       ],
                     ],
@@ -300,6 +370,19 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
               ],
             ),
           ),
+          if (barang.lokasi != null) ...[
+            const SizedBox(height: 10),
+            LokasiPetaPreview(
+              lokasi: LokasiPilihan(
+                nama: barang.lokasi!.namaTempat,
+                alamat: barang.lokasi!.alamatLengkap.isNotEmpty
+                    ? barang.lokasi!.alamatLengkap
+                    : barang.lokasi!.namaTempat,
+                latitude: barang.lokasi!.latitude,
+                longitude: barang.lokasi!.longitude,
+              ),
+            ),
+          ],
           if (!barang.isPemilik) ...[
             const SizedBox(height: 18),
             Container(
@@ -319,7 +402,9 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                           ? barang.pemilikUsername[0].toUpperCase()
                           : '?',
                       style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.bold),
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -327,13 +412,21 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(barang.pemilikUsername,
-                            style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: EcoColors.navy)),
-                        const Text('Pemilik barang',
-                            style: TextStyle(fontSize: 12, color: EcoColors.muted)),
+                        Text(
+                          barang.pemilikUsername,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: EcoColors.navy,
+                          ),
+                        ),
+                        const Text(
+                          'Pemilik barang',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: EcoColors.muted,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -367,7 +460,8 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                 style: gayaGaris.copyWith(
                   foregroundColor: const WidgetStatePropertyAll(Colors.red),
                   side: const WidgetStatePropertyAll(
-                      BorderSide(color: Color(0xFFE5B4B4), width: 1.5)),
+                    BorderSide(color: Color(0xFFE5B4B4), width: 1.5),
+                  ),
                 ),
                 onPressed: () => _konfirmasiHapus(barang),
                 icon: const Icon(Icons.delete_outline),
@@ -397,8 +491,12 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
             Expanded(
               child: FilledButton(
                 style: gayaIsi,
-                onPressed: barang.isTersedia ? () => _ajukanMinat(barang) : null,
-                child: Text(barang.isTersedia ? 'Ajukan Minat' : 'Tidak Tersedia'),
+                onPressed: barang.isTersedia
+                    ? () => _ajukanMinat(barang)
+                    : null,
+                child: Text(
+                  barang.isTersedia ? 'Ajukan Minat' : 'Tidak Tersedia',
+                ),
               ),
             ),
           ];
@@ -427,7 +525,8 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(
-                  child: CircularProgressIndicator(color: EcoColors.green));
+                child: CircularProgressIndicator(color: EcoColors.green),
+              );
             }
             if (snapshot.hasError || !snapshot.hasData) {
               return SafeArea(
@@ -437,28 +536,40 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.error_outline,
-                            size: 48, color: EcoColors.green),
+                        const Icon(
+                          Icons.error_outline,
+                          size: 48,
+                          color: EcoColors.green,
+                        ),
                         const SizedBox(height: 12),
-                        const Text('Barang tidak bisa dimuat',
-                            style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: EcoColors.navy)),
+                        const Text(
+                          'Barang tidak bisa dimuat',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: EcoColors.navy,
+                          ),
+                        ),
                         const SizedBox(height: 4),
                         const Text(
-                            'Mungkin barang sudah dihapus atau koneksi terputus.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12, color: EcoColors.muted)),
+                          'Mungkin barang sudah dihapus atau koneksi terputus.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: EcoColors.muted,
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         FilledButton(
                           style: FilledButton.styleFrom(
-                              backgroundColor: EcoColors.green),
+                            backgroundColor: EcoColors.green,
+                          ),
                           onPressed: _muatUlang,
                           child: const Text('Coba lagi'),
                         ),
                         TextButton(
-                          onPressed: () => Navigator.pop(context, _adaPerubahan),
+                          onPressed: () =>
+                              Navigator.pop(context, _adaPerubahan),
                           child: const Text('Kembali'),
                         ),
                       ],
