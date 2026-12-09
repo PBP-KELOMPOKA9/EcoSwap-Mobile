@@ -9,6 +9,7 @@ import 'package:ecoswap_mobile/services/transaksi_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
 import 'package:ecoswap_mobile/screens/detail_transaksi_page.dart';
 import 'package:ecoswap_mobile/screens/pembayaran_page.dart';
+import 'package:ecoswap_mobile/screens/ulasan/form_ulasan_page.dart';
 
 // manajemen transaksi: permintaan masuk, pengajuan saya, dan riwayat
 class TransaksiPage extends StatefulWidget {
@@ -147,6 +148,21 @@ class _TransaksiPageState extends State<TransaksiPage> {
     );
     if (berubah == true) BarangEvents.beritahu();
     _muat();
+  }
+
+  Future<void> _beriUlasan(Transaksi t) async {
+    final berhasil = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => FormUlasanPage(
+          barangId: t.barang.id,
+          barangJudul: t.barang.judul,
+        ),
+      ),
+    );
+    if (berhasil == true && mounted) {
+      _snack('Terima kasih atas ulasanmu!');
+    }
   }
 
   // ===== potongan tampilan =====
@@ -428,6 +444,24 @@ class _TransaksiPageState extends State<TransaksiPage> {
               ),
             ),
           if (!ringkas) _tombolAksi(t),
+          if (ringkas && t.status == 'selesai' && t.peran == 'pemohon')
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: EcoColors.green,
+                    side: const BorderSide(color: EcoColors.green),
+                    shape: const StadiumBorder(),
+                  ),
+                  onPressed: () => _beriUlasan(t),
+                  icon: const Icon(Icons.star_outline_rounded, size: 18),
+                  label: const Text('Beri Ulasan',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ),
         ],
       ),
     );
