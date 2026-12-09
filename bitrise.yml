@@ -28,7 +28,7 @@ workflows:
             - android_output_pattern: "*build/app/outputs/flutter-apk/*.apk"
             - android_additional_params: >-
                 --release
-                --build-name=1.0.$BITRISE_BUILD_NUMBER
+                --build-name=1.1.0
                 --build-number=$BITRISE_BUILD_NUMBER
                 --dart-define=API_URL=$API_URL
 
