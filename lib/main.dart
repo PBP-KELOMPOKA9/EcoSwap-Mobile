@@ -4,21 +4,23 @@ import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/main_shell.dart';
 
 // fungsi main: titik awal pertama kali aplikasi dijalankan
-void main() {
-  runApp(const MyApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final request = CookieRequest();
+  await request.init();
+  runApp(MyApp(request: request));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final CookieRequest? request;
+
+  const MyApp({super.key, this.request});
 
   @override
   Widget build(BuildContext context) {
     // bungkus pakai provider biar sesi login cookierequest bisa dipake di seluruh halaman
-    return Provider(
-      create: (_) {
-        CookieRequest request = CookieRequest();
-        return request;
-      },
+    return Provider<CookieRequest>(
+      create: (_) => request ?? CookieRequest(),
       child: MaterialApp(
         title: 'EcoSwap Mobile',
         // atur tema warna

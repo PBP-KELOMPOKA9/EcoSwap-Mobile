@@ -526,7 +526,6 @@ class _ProfilePageState extends State<ProfilePage> {
                         }
 
                         // reset status login dan data profil lokal
-                        LoginPage.isDemoLoggedIn = false;
                         LoginPage.currentUsername = '';
                         _namaLengkap = "";
                         _email = "";

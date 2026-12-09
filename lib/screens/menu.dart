@@ -108,7 +108,7 @@ class _MyHomePageState extends State<MyHomePage> {
                   // sebelah kanan: tombol masuk/daftar kalau belum login, atau sapaan akun kalau udah login
                   Row(
                     children: [
-                      if (!(request.loggedIn || LoginPage.isDemoLoggedIn)) ...[
+                      if (!request.loggedIn) ...[
                         // tombol masuk (sign in)
                         OutlinedButton(
                           onPressed: () {
