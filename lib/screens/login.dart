@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/main_shell.dart';
 import 'package:ecoswap_mobile/screens/register.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
-import 'package:ecoswap_mobile/screens/login.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
