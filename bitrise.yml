@@ -4,10 +4,10 @@ project_type: flutter
 
 trigger_map:
   - push_branch: main
-    workflow: release-apk
+    workflow: build_app
 
 workflows:
-  release-apk:
+  build_app:
     title: Build and deploy release APK
     steps:
       - git-clone@8: {}

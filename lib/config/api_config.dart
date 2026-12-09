@@ -25,3 +25,4 @@ class ApiConfig {
 }
 
 // Trigger build bitrise
+// Trigger build bitrise2
