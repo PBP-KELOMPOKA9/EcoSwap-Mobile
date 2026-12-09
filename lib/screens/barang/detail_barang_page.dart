@@ -6,6 +6,7 @@ import 'package:ecoswap_mobile/models/barang.dart';
 import 'package:ecoswap_mobile/services/barang_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
 import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
+import 'package:ecoswap_mobile/screens/ulasan/daftar_ulasan_page.dart';
 import 'package:ecoswap_mobile/screens/barang/lokasi_picker_page.dart';
 import 'package:ecoswap_mobile/services/lokasi_service.dart';
 
@@ -431,6 +432,106 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 18),
+          _judulBagian('Ulasan & Rating'),
+          InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DaftarUlasanPage.barang(
+                    barangId: barang.id,
+                    barangJudul: barang.judul,
+                  ),
+                ),
+              );
+            },
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: EcoColors.border),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 24),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Lihat & Tulis Ulasan Barang',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: EcoColors.navy,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Cek rating pembeli atau bagikan pengalamanmu',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: EcoColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: EcoColors.muted),
+                ],
+              ),
+            ),
+          ),
+          if (!barang.isPemilik) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => DaftarUlasanPage.pengguna(
+                      userId: barang.pemilikId,
+                      username: barang.pemilikUsername,
+                    ),
+                  ),
+                );
+              },
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: EcoColors.border),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.person_search_outlined,
+                      color: EcoColors.green,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Lihat semua ulasan ${barang.pemilikUsername}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: EcoColors.navy,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, color: EcoColors.muted),
+                  ],
+                ),
               ),
             ),
           ],
