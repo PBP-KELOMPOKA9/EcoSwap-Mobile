@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
@@ -8,6 +9,7 @@ import 'package:ecoswap_mobile/screens/transaksi.dart';
 import 'package:ecoswap_mobile/screens/barang/barang_saya_page.dart';
 import 'package:ecoswap_mobile/screens/barang/wishlist_page.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
+import 'package:ecoswap_mobile/screens/ulasan/ulasan_saya_page.dart';
 
 // pakai statefulwidget karena data profil bisa diedit dan langsung berubah di layar
 class ProfilePage extends StatefulWidget {
@@ -471,9 +473,10 @@ class _ProfilePageState extends State<ProfilePage> {
                       icon: Icons.star_border,
                       title: 'Ulasan Saya',
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Menu Ulasan Saya segera hadir!'),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const UlasanSayaPage(),
                           ),
                         );
                       },
