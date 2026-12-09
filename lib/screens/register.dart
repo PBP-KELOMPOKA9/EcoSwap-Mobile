@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
@@ -44,14 +43,14 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() => _mengirim = true);
     final request = context.read<CookieRequest>();
     try {
-      final res = await request.postJson(
+      final res = await request.post(
         ApiConfig.url('/auth/register/'),
-        jsonEncode({
+        {
           'username': _username.text.trim(),
           'email': _email.text.trim(),
           'password': _password.text,
           'password_confirm': _konfirmasi.text,
-        }),
+        },
       );
       if (!mounted) return;
       if (res['status'] == true) {
@@ -64,7 +63,7 @@ class _RegisterPageState extends State<RegisterPage> {
         _gagal(res['message'] ?? 'Pendaftaran gagal');
       }
     } catch (e) {
-      _gagal('Tidak bisa terhubung ke server. Coba lagi sebentar.');
+      _gagal('Gagal: $e');
     } finally {
       if (mounted) setState(() => _mengirim = false);
     }
