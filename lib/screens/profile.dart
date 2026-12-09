@@ -28,6 +28,7 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _loading = true;
   String? _error;
   bool _uploadFoto = false;
+  bool _memuatEdit = false;
 
   @override
   void initState() {
@@ -70,10 +71,12 @@ class _ProfilePageState extends State<ProfilePage> {
   void _snack(String teks, {bool error = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(teks),
-        backgroundColor: error ? Colors.red : EcoColors.navy,
-      ));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(teks),
+          backgroundColor: error ? Colors.red : EcoColors.navy,
+        ),
+      );
   }
 
   Future<void> _gantiFoto() async {
@@ -97,8 +100,23 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Future<void> _bukaEdit() async {
-    final p = _profil;
-    if (p == null) return;
+    if (_profil == null || _memuatEdit) return;
+    setState(() => _memuatEdit = true);
+
+    late final ProfilSaya p;
+    try {
+      p = await _service.fetchProfil();
+    } catch (e) {
+      if (mounted) {
+        _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _memuatEdit = false);
+    }
+
+    if (!mounted) return;
+    setState(() => _profil = p);
     final hasil = await showModalBottomSheet<ProfilSaya>(
       context: context,
       isScrollControlled: true,
@@ -119,8 +137,10 @@ class _ProfilePageState extends State<ProfilePage> {
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Keluar dari akun?',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+        title: const Text(
+          'Keluar dari akun?',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -160,7 +180,11 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // ===== potongan tampilan =====
   static String _inisial(String nama) {
-    final bagian = nama.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    final bagian = nama
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((e) => e.isNotEmpty)
+        .toList();
     if (bagian.isEmpty) return '?';
     if (bagian.length == 1) return bagian.first[0].toUpperCase();
     return (bagian[0][0] + bagian[1][0]).toUpperCase();
@@ -177,9 +201,14 @@ class _ProfilePageState extends State<ProfilePage> {
             backgroundColor: EcoColors.lime,
             backgroundImage: foto != null ? NetworkImage(foto) : null,
             child: foto == null
-                ? Text(_inisial(p.namaTampil),
+                ? Text(
+                    _inisial(p.namaTampil),
                     style: const TextStyle(
-                        fontSize: 24, fontWeight: FontWeight.w800, color: EcoColors.navy))
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: EcoColors.navy,
+                    ),
+                  )
                 : null,
           ),
           if (_uploadFoto)
@@ -189,7 +218,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: SizedBox(
                   width: 22,
                   height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
@@ -203,7 +235,11 @@ class _ProfilePageState extends State<ProfilePage> {
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 2),
               ),
-              child: const Icon(Icons.camera_alt_rounded, size: 12, color: Colors.white),
+              child: const Icon(
+                Icons.camera_alt_rounded,
+                size: 12,
+                color: Colors.white,
+              ),
             ),
           ),
         ],
@@ -219,15 +255,22 @@ class _ProfilePageState extends State<ProfilePage> {
           Icon(
             rating >= i
                 ? Icons.star_rounded
-                : (rating >= i - 0.5 ? Icons.star_half_rounded : Icons.star_border_rounded),
+                : (rating >= i - 0.5
+                      ? Icons.star_half_rounded
+                      : Icons.star_border_rounded),
             size: 16,
             color: const Color(0xFFF59E0B),
           ),
         const SizedBox(width: 6),
         Text(
-          rating == 0 ? 'Belum ada ulasan' : rating.toStringAsFixed(1).replaceAll('.', ','),
+          rating == 0
+              ? 'Belum ada ulasan'
+              : rating.toStringAsFixed(1).replaceAll('.', ','),
           style: const TextStyle(
-              fontSize: 12, fontWeight: FontWeight.w700, color: EcoColors.navy),
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: EcoColors.navy,
+          ),
         ),
       ],
     );
@@ -237,11 +280,19 @@ class _ProfilePageState extends State<ProfilePage> {
     return Expanded(
       child: Column(
         children: [
-          Text('$angka',
-              style: const TextStyle(
-                  fontSize: 20, fontWeight: FontWeight.w800, color: EcoColors.green)),
+          Text(
+            '$angka',
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: EcoColors.green,
+            ),
+          ),
           const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 11, color: EcoColors.muted)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: EcoColors.muted),
+          ),
         ],
       ),
     );
@@ -262,13 +313,21 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           Row(
             children: [
-              Image.asset('assets/logo-ecoswap.png', height: 34, fit: BoxFit.contain),
+              Image.asset(
+                'assets/logo-ecoswap.png',
+                height: 34,
+                fit: BoxFit.contain,
+              ),
               const Spacer(),
               IconButton(
                 tooltip: 'Edit profil',
-                onPressed: _bukaEdit,
+                onPressed: _memuatEdit ? null : _bukaEdit,
                 style: IconButton.styleFrom(backgroundColor: Colors.white),
-                icon: const Icon(Icons.edit_outlined, color: EcoColors.navy, size: 20),
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  color: EcoColors.navy,
+                  size: 20,
+                ),
               ),
             ],
           ),
@@ -281,25 +340,43 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(p.namaTampil,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 20, fontWeight: FontWeight.w800, color: EcoColors.navy)),
-                    Text('@${p.username}',
-                        style: const TextStyle(fontSize: 12, color: EcoColors.softText)),
+                    Text(
+                      p.namaTampil,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: EcoColors.navy,
+                      ),
+                    ),
+                    Text(
+                      '@${p.username}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: EcoColors.softText,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined,
-                            size: 14, color: EcoColors.muted),
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: EcoColors.muted,
+                        ),
                         const SizedBox(width: 3),
                         Expanded(
                           child: Text(
-                            p.domisili.isNotEmpty ? p.domisili : 'Domisili belum diisi',
+                            p.domisili.isNotEmpty
+                                ? p.domisili
+                                : 'Domisili belum diisi',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, color: EcoColors.muted),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: EcoColors.muted,
+                            ),
                           ),
                         ),
                       ],
@@ -313,8 +390,14 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           if (p.bio.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text(p.bio,
-                style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xFF1F2937))),
+            Text(
+              p.bio,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: Color(0xFF1F2937),
+              ),
+            ),
           ],
           const SizedBox(height: 16),
           Container(
@@ -338,8 +421,14 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _menu(IconData icon, String judul, VoidCallback onTap,
-      {String? sub, Color warna = EcoColors.green, Color latar = EcoColors.soft}) {
+  Widget _menu(
+    IconData icon,
+    String judul,
+    VoidCallback onTap, {
+    String? sub,
+    Color warna = EcoColors.green,
+    Color latar = EcoColors.soft,
+  }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -351,7 +440,10 @@ class _ProfilePageState extends State<ProfilePage> {
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: latar, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: latar,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Icon(icon, color: warna, size: 20),
               ),
               const SizedBox(width: 14),
@@ -359,13 +451,24 @@ class _ProfilePageState extends State<ProfilePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(judul,
-                        style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: warna == Colors.red ? Colors.red : EcoColors.navy)),
+                    Text(
+                      judul,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: warna == Colors.red
+                            ? Colors.red
+                            : EcoColors.navy,
+                      ),
+                    ),
                     if (sub != null)
-                      Text(sub, style: const TextStyle(fontSize: 12, color: EcoColors.muted)),
+                      Text(
+                        sub,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: EcoColors.muted,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -400,13 +503,21 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             Image.asset('assets/logo-ecoswap.png', height: 48),
             const SizedBox(height: 20),
-            const Text('Masuk untuk melihat profilmu',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: EcoColors.navy)),
+            const Text(
+              'Masuk untuk melihat profilmu',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: EcoColors.navy,
+              ),
+            ),
             const SizedBox(height: 6),
-            const Text('Kelola barang, wishlist, dan transaksimu dalam satu tempat.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: EcoColors.muted)),
+            const Text(
+              'Kelola barang, wishlist, dan transaksimu dalam satu tempat.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: EcoColors.muted),
+            ),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
@@ -417,7 +528,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   shape: const StadiumBorder(),
                 ),
                 onPressed: () => Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => const LoginPage())),
+                  context,
+                  MaterialPageRoute(builder: (_) => const LoginPage()),
+                ),
                 child: const Text('Masuk'),
               ),
             ),
@@ -432,7 +545,9 @@ class _ProfilePageState extends State<ProfilePage> {
                   shape: const StadiumBorder(),
                 ),
                 onPressed: () => Navigator.push(
-                    context, MaterialPageRoute(builder: (_) => const RegisterPage())),
+                  context,
+                  MaterialPageRoute(builder: (_) => const RegisterPage()),
+                ),
                 child: const Text('Daftar Akun Baru'),
               ),
             ),
@@ -450,7 +565,9 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!request.loggedIn) {
       isi = _belumLogin();
     } else if (_loading) {
-      isi = const Center(child: CircularProgressIndicator(color: EcoColors.green));
+      isi = const Center(
+        child: CircularProgressIndicator(color: EcoColors.green),
+      );
     } else if (_profil == null) {
       isi = Center(
         child: Padding(
@@ -458,9 +575,16 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 44, color: EcoColors.green),
+              const Icon(
+                Icons.cloud_off_rounded,
+                size: 44,
+                color: EcoColors.green,
+              ),
               const SizedBox(height: 10),
-              Text(_error ?? 'Gagal memuat profil', textAlign: TextAlign.center),
+              Text(
+                _error ?? 'Gagal memuat profil',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 12),
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: EcoColors.green),
@@ -485,23 +609,45 @@ class _ProfilePageState extends State<ProfilePage> {
             _header(p),
             const SizedBox(height: 16),
             _kartuMenu([
-              _menu(Icons.inventory_2_outlined, 'Barang Saya',
-                  () => _buka(const BarangSayaPage()),
-                  sub: '${p.barangAktif} barang tersedia'),
-              _menu(Icons.favorite_border_rounded, 'Wishlist',
-                  () => _buka(const WishlistPage())),
-              _menu(Icons.swap_horiz_rounded, 'Transaksi',
-                  () => _buka(const TransaksiPage()),
-                  sub: 'Permintaan masuk & pengajuanmu'),
-              _menu(Icons.history_rounded, 'Riwayat',
-                  () => _buka(const TransaksiPage(initialTab: 2))),
-              _menu(Icons.star_border_rounded, 'Ulasan Saya',
-                  () => _buka(const UlasanSayaPage()),
-                  sub: p.jumlahUlasan > 0 ? '${p.jumlahUlasan} ulasan di barangmu' : null),
+              _menu(
+                Icons.inventory_2_outlined,
+                'Barang Saya',
+                () => _buka(const BarangSayaPage()),
+                sub: '${p.barangAktif} barang tersedia',
+              ),
+              _menu(
+                Icons.favorite_border_rounded,
+                'Wishlist',
+                () => _buka(const WishlistPage()),
+              ),
+              _menu(
+                Icons.swap_horiz_rounded,
+                'Transaksi',
+                () => _buka(const TransaksiPage()),
+                sub: 'Permintaan masuk & pengajuanmu',
+              ),
+              _menu(
+                Icons.history_rounded,
+                'Riwayat',
+                () => _buka(const TransaksiPage(initialTab: 2)),
+              ),
+              _menu(
+                Icons.star_border_rounded,
+                'Ulasan Saya',
+                () => _buka(const UlasanSayaPage()),
+                sub: p.jumlahUlasan > 0
+                    ? '${p.jumlahUlasan} ulasan di barangmu'
+                    : null,
+              ),
             ]),
             _kartuMenu([
-              _menu(Icons.logout_rounded, 'Keluar', _keluar,
-                  warna: Colors.red, latar: const Color(0xFFFDE8E8)),
+              _menu(
+                Icons.logout_rounded,
+                'Keluar',
+                _keluar,
+                warna: Colors.red,
+                latar: const Color(0xFFFDE8E8),
+              ),
             ]),
           ],
         ),
@@ -536,7 +682,7 @@ class _LembarEditProfilState extends State<_LembarEditProfil> {
     super.initState();
     final p = widget.profil;
     _c = {
-      'nama_lengkap': TextEditingController(text: p.namaLengkap),
+      'nama_lengkap': TextEditingController(text: p.namaTampil),
       'email': TextEditingController(text: p.email),
       'nomor_telepon': TextEditingController(text: p.nomorTelepon),
       'fakultas': TextEditingController(text: p.fakultas),
@@ -560,9 +706,9 @@ class _LembarEditProfilState extends State<_LembarEditProfil> {
       _error = null;
     });
     try {
-      final hasil = await widget.service.simpanProfil(
-        {for (final e in _c.entries) e.key: e.value.text.trim()},
-      );
+      final hasil = await widget.service.simpanProfil({
+        for (final e in _c.entries) e.key: e.value.text.trim(),
+      });
       if (!mounted) return;
       Navigator.pop(context, hasil);
     } catch (e) {
@@ -575,24 +721,29 @@ class _LembarEditProfilState extends State<_LembarEditProfil> {
   }
 
   InputDecoration _dekor(String label, IconData icon) => InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, size: 20),
-        filled: true,
-        fillColor: EcoColors.cream,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: EcoColors.green, width: 1.5),
-        ),
-      );
+    labelText: label,
+    prefixIcon: Icon(icon, size: 20),
+    filled: true,
+    fillColor: EcoColors.cream,
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: EcoColors.green, width: 1.5),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        20 + MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -611,13 +762,21 @@ class _LembarEditProfilState extends State<_LembarEditProfil> {
                 ),
               ),
               const SizedBox(height: 16),
-              const Text('Edit Profil',
-                  style: TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w800, color: EcoColors.navy)),
+              const Text(
+                'Edit Profil',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: EcoColors.navy,
+                ),
+              ),
               const SizedBox(height: 16),
               TextFormField(
                 controller: _c['nama_lengkap'],
-                decoration: _dekor('Nama lengkap', Icons.person_outline_rounded),
+                decoration: _dekor(
+                  'Nama lengkap',
+                  Icons.person_outline_rounded,
+                ),
               ),
               const SizedBox(height: 10),
               TextFormField(
@@ -627,14 +786,19 @@ class _LembarEditProfilState extends State<_LembarEditProfil> {
                 validator: (v) {
                   final t = (v ?? '').trim();
                   if (t.isEmpty) return null;
-                  return t.contains('@') && t.contains('.') ? null : 'Format email tidak valid';
+                  return t.contains('@') && t.contains('.')
+                      ? null
+                      : 'Format email tidak valid';
                 },
               ),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _c['nomor_telepon'],
                 keyboardType: TextInputType.phone,
-                decoration: _dekor('Nomor WhatsApp (08xx / 62xx)', Icons.phone_outlined),
+                decoration: _dekor(
+                  'Nomor WhatsApp (08xx / 62xx)',
+                  Icons.phone_outlined,
+                ),
                 validator: (v) {
                   final t = (v ?? '').trim();
                   if (t.isEmpty) return null;
@@ -650,7 +814,10 @@ class _LembarEditProfilState extends State<_LembarEditProfil> {
               const SizedBox(height: 10),
               TextFormField(
                 controller: _c['domisili'],
-                decoration: _dekor('Domisili (contoh: Kukusan, Depok)', Icons.location_on_outlined),
+                decoration: _dekor(
+                  'Domisili (contoh: Kukusan, Depok)',
+                  Icons.location_on_outlined,
+                ),
               ),
               const SizedBox(height: 10),
               TextFormField(
@@ -660,7 +827,10 @@ class _LembarEditProfilState extends State<_LembarEditProfil> {
                 decoration: _dekor('Bio singkat', Icons.notes_rounded),
               ),
               if (_error != null) ...[
-                Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                Text(
+                  _error!,
+                  style: const TextStyle(color: Colors.red, fontSize: 13),
+                ),
                 const SizedBox(height: 8),
               ],
               SizedBox(
@@ -676,10 +846,15 @@ class _LembarEditProfilState extends State<_LembarEditProfil> {
                       ? const SizedBox(
                           width: 22,
                           height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
                         )
-                      : const Text('Simpan Perubahan',
-                          style: TextStyle(fontWeight: FontWeight.w700)),
+                      : const Text(
+                          'Simpan Perubahan',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                 ),
               ),
             ],
