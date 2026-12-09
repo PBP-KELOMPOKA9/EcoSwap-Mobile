@@ -64,6 +64,37 @@ class UserTransaksi {
       );
 }
 
+// info pembayaran simulasi (khusus barang jual)
+class PembayaranInfo {
+  final bool perlu;
+  final bool lunas;
+  final String metode;
+  final String metodeLabel;
+  final int total;
+  final DateTime? dibayarPada;
+
+  PembayaranInfo({
+    required this.perlu,
+    required this.lunas,
+    required this.metode,
+    required this.metodeLabel,
+    required this.total,
+    required this.dibayarPada,
+  });
+
+  factory PembayaranInfo.fromJson(Map<String, dynamic> json) => PembayaranInfo(
+        perlu: json['perlu'] == true,
+        lunas: json['lunas'] == true,
+        metode: json['metode'] ?? '',
+        metodeLabel: json['metode_label'] ?? '',
+        total: json['total'] ?? 0,
+        dibayarPada: DateTime.tryParse(json['dibayar_pada'] ?? '')?.toLocal(),
+      );
+
+  factory PembayaranInfo.kosong() => PembayaranInfo(
+      perlu: false, lunas: false, metode: '', metodeLabel: '', total: 0, dibayarPada: null);
+}
+
 class Transaksi {
   final int id;
   final String status;
@@ -73,7 +104,8 @@ class Transaksi {
   final BarangTransaksi barang;
   final UserTransaksi pemohon;
   final UserTransaksi pemilik;
-  final List<String> aksi; // tombol yang boleh muncul: terima, tolak, batalkan, selesai
+  final List<String> aksi; // tombol yang boleh muncul: terima, tolak, batalkan, bayar, selesai
+  final PembayaranInfo pembayaran;
   final DateTime updatedAt;
 
   Transaksi({
@@ -86,6 +118,7 @@ class Transaksi {
     required this.pemohon,
     required this.pemilik,
     required this.aksi,
+    required this.pembayaran,
     required this.updatedAt,
   });
 
@@ -99,6 +132,9 @@ class Transaksi {
         pemohon: UserTransaksi.fromJson(json['pemohon']),
         pemilik: UserTransaksi.fromJson(json['pemilik']),
         aksi: List<String>.from(json['aksi'] ?? const []),
+        pembayaran: json['pembayaran'] is Map
+            ? PembayaranInfo.fromJson(Map<String, dynamic>.from(json['pembayaran']))
+            : PembayaranInfo.kosong(),
         updatedAt:
             DateTime.tryParse(json['updated_at'] ?? '')?.toLocal() ?? DateTime.now(),
       );
