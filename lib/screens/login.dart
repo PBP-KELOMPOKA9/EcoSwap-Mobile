@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
@@ -259,6 +261,14 @@ class _LoginPageState extends State<LoginPage> {
                                   String uname =
                                       response['username'] ?? username;
                                   LoginPage.currentUsername = uname;
+                                  await request.local.setString(
+                                    'ecoswap_username',
+                                    uname,
+                                  );
+                                  await request.local.setString(
+                                    'cookies',
+                                    jsonEncode(request.cookies),
+                                  );
 
                                   // Minta token khusus untuk mengakses API chat
                                   String pesanChat = '';

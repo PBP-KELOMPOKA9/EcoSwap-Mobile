@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
@@ -163,6 +165,8 @@ class _ProfilePageState extends State<ProfilePage> {
       pesan = res['message'] ?? pesan;
     } catch (_) {}
     LoginPage.currentUsername = '';
+    await request.local.remove('ecoswap_username');
+    await request.local.setString('cookies', jsonEncode(request.cookies));
 
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
