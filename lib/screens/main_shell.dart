@@ -40,7 +40,7 @@ class MainShellState extends State<MainShell> {
 
   Future<void> _tambahBarang() async {
     final request = context.read<CookieRequest>();
-    if (!request.loggedIn && !LoginPage.isDemoLoggedIn) {
+    if (!request.loggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Masuk dulu untuk memasang barang'),
         backgroundColor: Colors.red,
