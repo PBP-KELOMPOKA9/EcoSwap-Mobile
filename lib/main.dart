@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
-import 'package:ecoswap_mobile/screens/main_shell.dart';
+import 'package:ecoswap_mobile/screens/splash_screen.dart';
 
 // fungsi main: titik awal pertama kali aplikasi dijalankan
 Future<void> main() async {
@@ -36,8 +36,8 @@ class MyApp extends StatelessWidget {
           ),
           scaffoldBackgroundColor: const Color(0xFFF5F6EC), // background krem
         ),
-        // halaman yang pertama kali kebuka pas aplikasi dinyalakan
-        home: const MainShell(),
+        // halaman pembuka sebelum masuk ke aplikasi
+        home: const SplashScreen(),
       ),
     );
   }
