@@ -4,13 +4,10 @@ import 'package:provider/provider.dart';
 import 'package:ecoswap_mobile/screens/main_shell.dart';
 import 'package:ecoswap_mobile/screens/register.dart';
 import 'package:ecoswap_mobile/config/api_config.dart';
-import 'package:ecoswap_mobile/screens/login.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
-  // penanda status login sementara kalau server django belum aktif
-  static bool isDemoLoggedIn = false;
   static String currentUsername = '';
 
   @override
@@ -247,7 +244,6 @@ class _LoginPageState extends State<LoginPage> {
                                       "Selamat datang kembali!";
                                   String uname =
                                       response['username'] ?? username;
-                                  LoginPage.isDemoLoggedIn = true;
                                   LoginPage.currentUsername = uname;
 
                                   if (context.mounted) {
@@ -293,25 +289,17 @@ class _LoginPageState extends State<LoginPage> {
                                   }
                                 }
                               } catch (e) {
-                                // tandai sudah login
-                                LoginPage.isDemoLoggedIn = true;
-                                LoginPage.currentUsername = username;
-
                                 if (context.mounted) {
-                                  Navigator.pushReplacement(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const MainShell(),
-                                    ),
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Selamat datang, $username!',
+                                  ScaffoldMessenger.of(context)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Login gagal: ${e.toString().replaceFirst('Exception: ', '')}',
+                                        ),
+                                        backgroundColor: Colors.red,
                                       ),
-                                      backgroundColor: const Color(0xFF00804C),
-                                    ),
-                                  );
+                                    );
                                 }
                               }
                             },

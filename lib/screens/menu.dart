@@ -86,7 +86,8 @@ class _MyHomePageState extends State<MyHomePage> {
                   ),
                   Row(
                     children: [
-                      if (!(request.loggedIn || LoginPage.isDemoLoggedIn)) ...[
+                      if (!request.loggedIn) ...[
+                        // tombol masuk (sign in)
                         OutlinedButton(
                           onPressed: () {
                             Navigator.push(
@@ -693,7 +694,7 @@ class _MyHomePageState extends State<MyHomePage> {
                     // Tombol Pasang Barang
                     ElevatedButton(
                       onPressed: () async {
-                        if (!request.loggedIn && !LoginPage.isDemoLoggedIn) {
+                        if (!request.loggedIn) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text('Masuk dulu untuk memasang barang'),

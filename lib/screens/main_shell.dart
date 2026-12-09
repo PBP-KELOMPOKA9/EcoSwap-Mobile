@@ -1,4 +1,3 @@
-import 'package:ecoswap_mobile/screens/login.dart';
 import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
@@ -40,7 +39,7 @@ class MainShellState extends State<MainShell> {
 
   Future<void> _tambahBarang() async {
     final request = context.read<CookieRequest>();
-    if (!request.loggedIn && !LoginPage.isDemoLoggedIn) {
+    if (!request.loggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Masuk dulu untuk memasang barang'),
         backgroundColor: Colors.red,
