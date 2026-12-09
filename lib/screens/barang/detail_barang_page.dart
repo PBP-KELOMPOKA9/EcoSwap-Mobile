@@ -9,6 +9,8 @@ import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
 import 'package:ecoswap_mobile/screens/ulasan/daftar_ulasan_page.dart';
 import 'package:ecoswap_mobile/screens/barang/lokasi_picker_page.dart';
 import 'package:ecoswap_mobile/services/lokasi_service.dart';
+import 'package:ecoswap_mobile/services/transaksi_service.dart';
+import 'package:ecoswap_mobile/screens/transaksi.dart';
 
 // halaman detail barang. tampilan bawahnya beda untuk pemilik dan pencari
 class DetailBarangPage extends StatefulWidget {
@@ -99,11 +101,43 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
   }
 
   // ===== tombol yang nyambung ke modul lain =====
-  void _ajukanMinat(Barang barang) {
-    // TODO integrasi modul 2 (nayput): panggil endpoint ajukan transaksi dengan barang.id
-    _snack(
-      'Ajukan minat untuk "${barang.judul}" akan tersambung ke modul transaksi',
+  // buka lembar bawah buat nulis pesan, lalu kirim pengajuan ke modul transaksi
+  Future<void> _ajukanMinat(Barang barang) async {
+    final request = context.read<CookieRequest>();
+    if (!request.loggedIn) {
+      _snack('Masuk dulu untuk mengajukan minat', error: true);
+      return;
+    }
+
+    final terkirim = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _LembarAjukanMinat(
+        barang: barang,
+        service: TransaksiService(request),
+      ),
     );
+
+    if (terkirim == true && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('Pengajuan untuk "${barang.judul}" terkirim'),
+          backgroundColor: EcoColors.green,
+          action: SnackBarAction(
+            label: 'LIHAT',
+            textColor: EcoColors.lime,
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const TransaksiPage(initialTab: 1)),
+            ),
+          ),
+        ));
+    }
   }
 
   void _chatPemilik(Barang barang) {
@@ -700,6 +734,170 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+// lembar bawah "ajukan minat": pesan singkat ke pemilik + tombol kirim
+class _LembarAjukanMinat extends StatefulWidget {
+  final Barang barang;
+  final TransaksiService service;
+  const _LembarAjukanMinat({required this.barang, required this.service});
+
+  @override
+  State<_LembarAjukanMinat> createState() => _LembarAjukanMinatState();
+}
+
+class _LembarAjukanMinatState extends State<_LembarAjukanMinat> {
+  late final TextEditingController _pesan;
+  bool _mengirim = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _pesan = TextEditingController(
+      text: widget.barang.isDonasi
+          ? 'Halo kak, aku tertarik sama "${widget.barang.judul}". Boleh aku ambil?'
+          : 'Halo kak, aku tertarik beli "${widget.barang.judul}". Masih tersedia?',
+    );
+  }
+
+  @override
+  void dispose() {
+    _pesan.dispose();
+    super.dispose();
+  }
+
+  Future<void> _kirim() async {
+    setState(() {
+      _mengirim = true;
+      _error = null;
+    });
+    try {
+      await widget.service.ajukan(widget.barang.id, _pesan.text.trim());
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _mengirim = false;
+        _error = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = widget.barang;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+          20, 12, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: EcoColors.border,
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text('Ajukan Minat',
+              style: TextStyle(
+                  fontSize: 20, fontWeight: FontWeight.w800, color: EcoColors.navy)),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: EcoColors.cream,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  child: FotoBarangBox(
+                    url: b.fotoUtama,
+                    height: 52,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(b.judul,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, color: EcoColors.navy)),
+                      const SizedBox(height: 2),
+                      Text('${b.hargaLabel} · ${b.pemilikUsername}',
+                          style: const TextStyle(fontSize: 12, color: EcoColors.muted)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text('Pesan untuk pemilik',
+              style: TextStyle(fontWeight: FontWeight.w700, color: EcoColors.navy)),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _pesan,
+            maxLines: 3,
+            maxLength: 300,
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.all(14),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: EcoColors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: EcoColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: EcoColors.green, width: 1.5),
+              ),
+            ),
+          ),
+          if (_error != null) ...[
+            Text(_error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+            const SizedBox(height: 8),
+          ],
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: EcoColors.green,
+                minimumSize: const Size.fromHeight(50),
+                shape: const StadiumBorder(),
+              ),
+              onPressed: _mengirim ? null : _kirim,
+              child: _mengirim
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                    )
+                  : const Text('Kirim Pengajuan',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
       ),
     );
   }

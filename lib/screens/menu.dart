@@ -6,6 +6,7 @@ import 'package:ecoswap_mobile/models/barang.dart';
 import 'package:ecoswap_mobile/screens/login.dart';
 import 'package:ecoswap_mobile/screens/register.dart';
 import 'package:ecoswap_mobile/screens/profile.dart';
+import 'package:ecoswap_mobile/screens/transaksi.dart';
 import 'package:ecoswap_mobile/screens/main_shell.dart';
 import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
 import 'package:ecoswap_mobile/screens/barang/detail_barang_page.dart';
@@ -181,50 +182,37 @@ class _MyHomePageState extends State<MyHomePage> {
                         const SizedBox(width: 8),
                       ],
 
-                      // Tombol Lonceng Notifikasi
-                      Stack(
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: Colors.grey.shade300),
-                            ),
-                            child: IconButton(
-                              icon: const Icon(
-                                Icons.notifications_none_rounded,
-                                color: EcoColors.navy,
-                                size: 22,
-                              ),
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Ada 3 notifikasi baru!'),
-                                  ),
-                                );
-                              },
-                            ),
+                                            // tombol lonceng: buka permintaan transaksi yang masuk
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: IconButton(
+                          tooltip: 'Transaksi',
+                          icon: const Icon(
+                            Icons.notifications_none_rounded,
+                            color: EcoColors.navy,
+                            size: 22,
                           ),
-                          Positioned(
-                            right: 6,
-                            top: 6,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Text(
-                                '3',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
+                          onPressed: () {
+                            if (!request.loggedIn) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Masuk dulu untuk melihat transaksi'),
                                 ),
+                              );
+                              return;
+                            }
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const TransaksiPage(),
                               ),
-                            ),
-                          ),
-                        ],
+                            );
+                          },
+                        ),
                       ),
                     ],
                   ),
@@ -367,7 +355,7 @@ class _MyHomePageState extends State<MyHomePage> {
                     const Row(
                       children: [
                         Text(
-                          '50+ barang tersedia',
+                          'Dari teman sekitar kampus',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
