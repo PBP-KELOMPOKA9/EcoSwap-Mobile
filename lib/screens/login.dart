@@ -232,18 +232,18 @@ class _LoginPageState extends State<LoginPage> {
                               }
 
                               try {
-                                // Ambil token CSRF dari Django
-                                final csrfResponse = await request.get(
-                                  ApiConfig.url('/auth/csrf/'),
-                                );
-
-                                final csrfToken = csrfResponse['csrfToken'];
-
-                                // Masukkan token ke header request
-                                request.headers['X-CSRFToken'] = csrfToken;
-                                debugPrint(
-                                  'CSRF TOKEN BERHASIL DIAMBIL: ${csrfToken != null}',
-                                );
+                                // Ambil token CSRF jika endpoint tersedia di server
+                                try {
+                                  final csrfResponse = await request.get(
+                                    ApiConfig.url('/auth/csrf/'),
+                                  );
+                                  final csrfToken = csrfResponse['csrfToken'];
+                                  if (csrfToken != null) {
+                                    request.headers['X-CSRFToken'] = csrfToken;
+                                  }
+                                } catch (_) {
+                                  // lanjut login langsung jika endpoint csrf belum ada di server
+                                }
 
                                 // kirim data login ke backend django
                                 final response = await request.login(
