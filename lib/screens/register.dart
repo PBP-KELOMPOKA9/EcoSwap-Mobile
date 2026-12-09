@@ -63,7 +63,7 @@ class _RegisterPageState extends State<RegisterPage> {
         _gagal(res['message'] ?? 'Pendaftaran gagal');
       }
     } catch (e) {
-      _gagal('Gagal: $e');
+      _gagal('Tidak bisa terhubung ke server. Coba lagi sebentar.');
     } finally {
       if (mounted) setState(() => _mengirim = false);
     }
