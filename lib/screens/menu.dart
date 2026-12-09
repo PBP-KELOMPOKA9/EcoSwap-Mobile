@@ -85,7 +85,8 @@ class _MyHomePageState extends State<MyHomePage> {
                   ),
                   Row(
                     children: [
-                      if (!(request.loggedIn || LoginPage.isDemoLoggedIn)) ...[
+                      if (!request.loggedIn) ...[
+                        // tombol masuk (sign in)
                         OutlinedButton(
                           onPressed: () {
                             Navigator.push(

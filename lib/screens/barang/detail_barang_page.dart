@@ -7,6 +7,8 @@ import 'package:ecoswap_mobile/services/barang_service.dart';
 import 'package:ecoswap_mobile/widgets/barang/barang_card.dart';
 import 'package:ecoswap_mobile/screens/barang/form_barang_page.dart';
 import 'package:ecoswap_mobile/screens/ulasan/daftar_ulasan_page.dart';
+import 'package:ecoswap_mobile/screens/barang/lokasi_picker_page.dart';
+import 'package:ecoswap_mobile/services/lokasi_service.dart';
 
 // halaman detail barang. tampilan bawahnya beda untuk pemilik dan pencari
 class DetailBarangPage extends StatefulWidget {
@@ -369,6 +371,19 @@ class _DetailBarangPageState extends State<DetailBarangPage> {
               ],
             ),
           ),
+          if (barang.lokasi != null) ...[
+            const SizedBox(height: 10),
+            LokasiPetaPreview(
+              lokasi: LokasiPilihan(
+                nama: barang.lokasi!.namaTempat,
+                alamat: barang.lokasi!.alamatLengkap.isNotEmpty
+                    ? barang.lokasi!.alamatLengkap
+                    : barang.lokasi!.namaTempat,
+                latitude: barang.lokasi!.latitude,
+                longitude: barang.lokasi!.longitude,
+              ),
+            ),
+          ],
           if (!barang.isPemilik) ...[
             const SizedBox(height: 18),
             Container(
